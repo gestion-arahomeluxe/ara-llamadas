@@ -227,15 +227,16 @@ function registrarLlamada(c,numeroIni){
   if(SR){
     let escuchando=false,paro=false,base='',rec=null;
     const ini=()=>{
-      rec=new SR();rec.lang='es-ES';rec.interimResults=true;rec.continuous=false;
-      rec.onresult=e=>{let fin='',par='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else par+=r[0].transcript}
-        if(fin){base=(base?base+' ':'')+fin.trim();libre.value=base}
-        estadoIA.textContent=par?'Escuchando… '+par:'Escuchando…'};
+      rec=new SR();rec.lang='es-ES';rec.interimResults=true;rec.continuous=true;
+      rec.onresult=e=>{
+        const arr=[];for(let i=0;i<e.results.length;i++)arr.push(String(e.results[i][0].transcript||'').trim());
+        const out=[];for(const t of arr){if(out.length&&t.startsWith(out[out.length-1]))out[out.length-1]=t;else out.push(t)}
+        libre.value=(base?base+' ':'')+out.join(' ').trim();estadoIA.textContent='Escuchando…'};
       rec.onerror=e=>{
         if(e.error==='not-allowed'||e.error==='service-not-allowed'){escuchando=false;estadoIA.textContent='No tengo permiso para el micrófono. Actívalo en los ajustes de Chrome para esta app.'}
         else if(e.error==='network'){escuchando=false;estadoIA.textContent='Sin conexión: el dictado necesita internet.'}};
       rec.onend=()=>{
-        if(escuchando&&libre.isConnected){setTimeout(()=>{try{ini()}catch(_){escuchando=false;bMic.textContent='Hablar'}},120);return}
+        if(escuchando&&libre.isConnected){base=libre.value.trim();setTimeout(()=>{try{ini()}catch(_){escuchando=false;bMic.textContent='Hablar'}},120);return}
         bMic.textContent='Hablar';
         if(paro){paro=false;if(libre.value.trim())bIA.click()}};
       rec.start();
@@ -399,7 +400,9 @@ function analizarLocal(txt,c){
   const por=m=>Object.keys(m).filter(k=>m[k].test(t));
   const frases=txt.split(/(?<=[.!?])\s+|\n+/).map(s=>s.trim()).filter(Boolean);
   const FIN='(?=\\s+(?:y |pero |adem[aá]s|tambi[eé]n|luego|despu[eé]s|quedamos|necesita|busca|quiere|tiene |le |me |porque)|[.?!,;]|$)';
-  const cl=verbos=>{const re=new RegExp('(?:'+verbos+')\\s+(.{4,70}?)'+FIN,'gi'),o=[];let m;while((m=re.exec(txt)))o.push(m[1].trim().replace(/^./,x=>x.toUpperCase()));return o};
+  const FINL='(?=\\s+(?:y (?=le |la |me |lo |si |que |no |luego|despu)|pero |adem[aá]s|quedamos|necesita|busca|quiere|tiene |le |me |porque)|[.?!;]|$)';
+  const cl=(verbos,fin)=>{const re=new RegExp('(?:'+verbos+')\\s+(.{4,90}?)'+(fin||FIN),'gi'),o=[];let m;while((m=re.exec(txt)))o.push(m[1].trim().replace(/^./,x=>x.toUpperCase()));return o};
+  const lista=a=>a.flatMap(x=>x.split(/,| y (?!le |la |me |lo |si |que |no )/i)).map(s=>s.trim().replace(/^(en|de|con|por|sobre|el|la|los|las|un|una|que)\s+/i,'').replace(/[.,;]$/,'').trim()).filter(s=>s.length>2).map(s=>s.charAt(0).toUpperCase()+s.slice(1));
   const uniq=a=>[...new Set(a)].slice(0,8);
   const dudas=uniq([...frases.filter(s=>/\?/.test(s)).map(s=>s.replace(/^[¿«"“\s]+|[»"”\s]+$/g,'').slice(0,120)),...cl('me ha preguntado|me pregunt[oó]|me pregunta|pregunt[oó]|preguntaba|quer[ií]a saber|quiere saber|tiene dudas? (?:sobre|con|de|acerca de)'),...cl('y si(?= (?:hay|tiene|tienen|puede|pueden|es|son|se) )').map(x=>'Si '+x.charAt(0).toLowerCase()+x.slice(1))]);
   const sinRep=(base,extra)=>extra.filter(x=>{const xn=x.toLowerCase().replace(/^(el |la |los |las |que )/,'');return!base.some(b=>{const bl=b.toLowerCase();return bl.includes(xn)||xn.includes(bl)})});
@@ -410,7 +413,7 @@ function analizarLocal(txt,c){
   if(!proxima){proxima=resultado==='No contestó'?mas(1):resultado==='Interesado'?mas(3):resultado==='No le interesa'?'':mas(7)}
   const estado=resultado==='Interesado'?'Interesado':resultado==='No le interesa'?'Descartado':(c.estado==='Nuevo'&&resultado!=='No contestó'?'Contactado':c.estado);
   const dBase=por(KW_DOL),nBase=por(KW_NEC);
-  return{resultado,dolores:uniq([...dBase,...sinRep(dBase,cl('le preocupa|le molesta|le agobia|se queja de|tiene (?:un )?problemas? (?:con|de)'))]),necesidades:uniq([...nBase,...sinRep(nBase,cl('necesita|busca|le gustar[ií]a|quiere (?:que|mejorar|subir|aumentar|reducir)'))]),dudas,tarea,proxima,estado};
+  return{resultado,dolores:uniq([...dBase,...sinRep(dBase,lista(cl('le preocupa(?:n)?|le molesta(?:n)?|le agobia(?:n)?|se queja de|tiene (?:un )?problemas? (?:con|de)',FINL)))]),necesidades:uniq([...nBase,...sinRep(nBase,lista(cl('necesita|busca|le gustar[ií]a|interesad[oa]s? en|le interesa(?:n)?|le interesar[ií]a(?:n)?|est[aá] pensando en|quiere (?:que|mejorar|subir|aumentar|reducir|instalar|poner)',FINL)))]),dudas,tarea,proxima,estado};
 }
 
 // ---------- Datos guardados en el móvil ----------
