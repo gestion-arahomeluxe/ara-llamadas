@@ -106,6 +106,10 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .cardbtn{all:unset;display:block;cursor:pointer;width:100%;box-sizing:border-box}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
 
+.stk{position:sticky;bottom:0;display:flex;gap:10px;background:var(--bg);padding:12px 0 2px;margin-top:16px;z-index:2}
+.stk .btn.block{flex:1;width:auto}
+.tag.obj{border-left:3px solid var(--warn)}
+.trow{display:flex;flex-direction:column;gap:8px}
 </style>
 </head>
 <body>
@@ -151,7 +155,7 @@ function sheet(title,body,{save,label='Guardar',extra}={}){
     err.hidden=true;bt.disabled=true;
     try{await save();close()}catch(e){err.textContent=(e&&e.message)||'No se ha podido guardar. Inténtalo de nuevo.';err.hidden=false;bt.disabled=false}
   }},label);
-  const p=h('div',{class:'sheet',role:'dialog','aria-label':title},h('h3',{},title),body,err,h('div',{class:'list',style:'margin-top:16px'},bt,extra,h('button',{class:'btn ghost block',type:'button',onclick:close},'Cancelar')));
+  const p=h('div',{class:'sheet',role:'dialog','aria-label':title},h('h3',{},title),body,err,extra?h('div',{style:'margin-top:16px'},extra):null,h('div',{class:'stk'},h('button',{class:'btn ghost',type:'button',onclick:close},'Cancelar'),bt));
   const ov=h('div',{class:'ov',onclick:e=>{if(e.target===ov)close()}},p);layer.append(ov);return close;
 }
 function picker(opts,sel,{single=false,custom=true,onChange}={}){
@@ -168,32 +172,129 @@ const hoyOpciones=(dateInput)=>h('div',{class:'chips',style:'margin-top:8px'},[[
 
 // ---------- Contacto: crear y editar ----------
 function editarContacto(c){
-  const nuevo=!c;c=c||{estado:'Nuevo',prioridad:'media',dolores:[],necesidades:[],dudas:[]};
+  const nuevo=!c;c=c||{estado:'Nuevo',prioridad:'media',dolores:[],necesidades:[],objeciones:[],dudas:[]};
   const nombre=inp('f-nombre',c.nombre,{placeholder:'Nombre y apellidos',autocomplete:'off'}),tel=inp('f-tel',c.telefono,{type:'tel',inputmode:'tel',placeholder:'+34 …'}),mail=inp('f-mail',c.email,{type:'email',inputmode:'email'}),loc=inp('f-loc',c.localidad,{placeholder:'Pueblo o valle'}),prop=inp('f-prop',c.propiedad,{placeholder:'Qué casa tiene (dormitorios, dirección…)'});
   const fuente=h('select',{id:'f-fuente'},h('option',{value:''},'—'),FUENTES.map(f=>h('option',{value:f,selected:f===c.fuente},f)));
   const estado=h('select',{id:'f-estado'},ESTADOS.map(f=>h('option',{value:f,selected:f===c.estado},f)));
   const prio=picker(['alta','media','baja'],[c.prioridad||'media'],{single:true,custom:false});
   const prox=h('input',{id:'f-prox',type:'date',value:c.proxima||''});
-  const dol=picker(DOLORES,c.dolores),nec=picker(NECESIDADES,c.necesidades);
+  const dol=picker(DOLORES,c.dolores),nec=picker(NECESIDADES,c.necesidades),obj=picker(OBJECIONES,c.objeciones||[]);
   const notas=h('textarea',{id:'f-notas',placeholder:'Lo que has notado: carácter, situación familiar, cómo decide, con quién habla…'},c.notas||'');
   let borrar=null;
   if(!nuevo){let paso=0;borrar=h('button',{type:'button',class:'btn ghost',onclick:async(e)=>{if(!paso){paso=1;e.target.textContent='Pulsa otra vez para borrar la ficha y su historial';e.target.classList.add('danger');return}
     for(const x of S.l.filter(l=>l.contactoId===c.id))await db.doc('llamadas/'+x.id).delete();
     for(const x of S.t.filter(l=>l.contactoId===c.id))await db.doc('tareas/'+x.id).delete();
     await db.doc('contactos/'+c.id).delete();ui.ficha=null;document.getElementById('layer').replaceChildren();render()}},'Borrar ficha')}
-  const body=h('div',{},campo('f-nombre','Nombre',nombre),campo('f-tel','Teléfono',tel),campo('f-mail','Correo',mail),campo('f-loc','Localidad',loc),campo('f-prop','Propiedad',prop),campo('f-fuente','De dónde viene',fuente),campo('f-estado','Estado',estado),h('label',{},'Prioridad'),prio,campo('f-prox','Próxima llamada',prox),hoyOpciones(prox),h('label',{},'Dolores (lo que le molesta o le preocupa)'),dol,h('label',{},'Necesidades (lo que busca)'),nec,campo('f-notas','Observaciones',notas));
+  const body=h('div',{},campo('f-nombre','Nombre',nombre),campo('f-tel','Teléfono',tel),campo('f-mail','Correo',mail),campo('f-loc','Localidad',loc),campo('f-prop','Propiedad',prop),campo('f-fuente','De dónde viene',fuente),campo('f-estado','Estado',estado),h('label',{},'Prioridad'),prio,campo('f-prox','Próxima llamada',prox),hoyOpciones(prox),h('label',{},'Dolores (lo que le molesta o le preocupa)'),dol,h('label',{},'Necesidades (lo que busca)'),nec,h('label',{},'Objeciones (lo que le frena)'),obj,campo('f-notas','Observaciones',notas));
   sheet(nuevo?'Nuevo contacto':'Editar ficha',body,{extra:borrar,save:async()=>{
     const n=nombre.value.trim();if(!n)throw new Error('Pon al menos un nombre.');
     const now=new Date().toISOString();
-    const d={nombre:n,telefono:tel.value.trim(),email:mail.value.trim(),localidad:loc.value.trim(),propiedad:prop.value.trim(),fuente:fuente.value,estado:estado.value,prioridad:prio.get()[0]||'media',proxima:prox.value||'',dolores:dol.get(),necesidades:nec.get(),notas:notas.value.trim(),actualizado:now};
+    const d={nombre:n,telefono:tel.value.trim(),email:mail.value.trim(),localidad:loc.value.trim(),propiedad:prop.value.trim(),fuente:fuente.value,estado:estado.value,prioridad:prio.get()[0]||'media',proxima:prox.value||'',dolores:dol.get(),necesidades:nec.get(),objeciones:obj.get(),notas:notas.value.trim(),actualizado:now};
     if(nuevo){const r=await db.collection('contactos').add(Object.assign(d,{dudas:[],nLlamadas:0,ultima:'',creado:now}));ui.ficha=r.id;ui.tab='contactos'}else await db.doc('contactos/'+c.id).update(d);
   }});
 }
 
+// ---------- Claude (opcional): lee la llamada con más precisión ----------
+const CLAUDE_KEY='ara-claude-v1';
+const claudeCfg=()=>{try{return JSON.parse(localStorage.getItem(CLAUDE_KEY)||'{}')||{}}catch(e){return{}}};
+const claudeGuardar=o=>{try{localStorage.setItem(CLAUDE_KEY,JSON.stringify(o))}catch(e){}};
+const claudeListo=()=>{const c=claudeCfg();return!!(c.on&&c.key)};
+const MODELOS=[['claude-opus-5-5','Opus 5.5 · el más fino · aprox. 1 céntimo por llamada'],['claude-sonnet-5-5','Sonnet 5.5 · muy bueno · aprox. medio céntimo'],['claude-haiku-5-5','Haiku 5.5 · rápido · menos de una décima de céntimo']];
+const lista=()=>({type:'array',items:{type:'string'}});
+const ESQUEMA={type:'object',additionalProperties:false,required:['resultado','resumen','dolores','necesidades','objeciones','dudas','tareas','proxima','estado','prioridad','propiedad'],properties:{
+  resultado:{type:'string',enum:RESULTADOS},resumen:{type:'string'},dolores:lista(),necesidades:lista(),objeciones:lista(),dudas:lista(),
+  tareas:{type:'array',items:{type:'object',additionalProperties:false,required:['t','f'],properties:{t:{type:'string'},f:{type:'string'}}}},
+  proxima:{type:'string'},estado:{type:'string',enum:ESTADOS},prioridad:{type:'string',enum:['alta','media','baja']},propiedad:{type:'string'}}};
+const SISTEMA='Eres el asistente de captación de ARA HOME LUXE, una gestora de viviendas turísticas en el Pirineo aragonés. El titular llama por teléfono a propietarios para captar sus casas y te cuenta cada llamada con sus palabras, a veces dictadas, sin puntuación y con errores de transcripción. Conviertes ese relato en la ficha de la llamada.\n\nReglas:\n- No inventes nada que no esté en el relato. Si algo no aparece, deja la lista vacía o la cadena vacía.\n- Escribe en español de España.\n- Dolores, necesidades y objeciones son etiquetas. Usa exactamente una de las listas que se te dan cuando encaje. Si no encaja, crea una etiqueta corta (máximo 6 palabras) con las palabras del propietario.\n- Dolores: lo que le molesta o le preocupa al propietario. Necesidades: lo que busca o quiere conseguir. Objeciones: frenos para contratar con nosotros. Dudas: preguntas que ha hecho el propietario, en frase corta.\n- Tareas: lo que el titular se ha comprometido a hacer o debe esperar del propietario. Cada tarea empieza por un verbo (por ejemplo «Mandar la propuesta»). Pon su fecha si el relato la dice.\n- proxima: fecha en la que el titular debe volver a llamar o retomar el contacto.\n- Las fechas van en formato AAAA-MM-DD, calculadas desde la fecha de hoy que se te da. Si no hay fecha, cadena vacía.\n- estado: cómo queda el contacto tras la llamada.\n- prioridad: alta si hay interés claro o prisa, baja si no hay prisa o el propietario frena, media en otro caso.\n- propiedad: tipo de alojamiento y tamaño si se mencionan (por ejemplo «Casa, 5 habitaciones»). Si no, cadena vacía.\n- resumen: de 2 a 4 frases, en tercera persona, solo con lo que dice el relato.';
+function promptUsuario(txt){
+  const hoyL=new Date().toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  return 'Hoy es '+hoyL+' ('+hoy()+').\n\nEtiquetas que puedes reutilizar:\n- Dolores: '+DOLORES.join('; ')+'\n- Necesidades: '+NECESIDADES.join('; ')+'\n- Objeciones: '+OBJECIONES.join('; ')+'\n\nValores permitidos: resultado = '+RESULTADOS.join(' | ')+'. estado = '+ESTADOS.join(' | ')+'. prioridad = alta | media | baja.\n\nResponde solo con un objeto JSON con las claves: resultado, resumen, dolores, necesidades, objeciones, dudas, tareas (lista de {t, f}), proxima, estado, prioridad, propiedad.\n\nRelato de la llamada:\n"""\n'+txt.slice(0,8000)+'\n"""';
+}
+const arrS=(v,n)=>Array.isArray(v)?v.map(x=>String(x==null?'':x).trim()).filter(Boolean).slice(0,n||8):[];
+function parseJson(t){
+  try{return JSON.parse(t)}catch(e){}
+  const i=t.indexOf('{'),j=t.lastIndexOf('}');
+  if(i>=0&&j>i){try{return JSON.parse(t.slice(i,j+1))}catch(e){}}
+  throw new Error('No he entendido la respuesta de Claude.');
+}
+function normalizaClaude(o){
+  if(!o||typeof o!=='object')throw new Error('No he entendido la respuesta de Claude.');
+  const fe=v=>{v=String(v||'');return/^\d{4}-\d{2}-\d{2}$/.test(v)?v:''};
+  const futura=v=>v&&v>=hoy()?v:'';
+  return{resultado:RESULTADOS.includes(o.resultado)?o.resultado:'',resumen:String(o.resumen||'').trim().slice(0,900),
+    dolores:arrS(o.dolores),necesidades:arrS(o.necesidades),objeciones:arrS(o.objeciones),dudas:arrS(o.dudas,6),
+    tareas:(Array.isArray(o.tareas)?o.tareas:[]).map(t=>({t:String((t&&t.t)||'').trim().slice(0,140),f:futura(fe(t&&t.f))})).filter(t=>t.t).slice(0,6),
+    proxima:futura(fe(o.proxima)),estado:ESTADOS.includes(o.estado)?o.estado:'',prioridad:['alta','media','baja'].includes(o.prioridad)?o.prioridad:'',
+    propiedad:String(o.propiedad||'').trim().slice(0,80),sinClasificar:[]};
+}
+async function llamarClaude(cfg,cuerpo){
+  let r;
+  try{r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':cfg.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(cuerpo)})}
+  catch(e){throw new Error('Sin conexión con Claude.')}
+  let j=null;try{j=await r.json()}catch(_){}
+  if(!r.ok){
+    const m=String((j&&j.error&&j.error.message)||'');
+    const e=new Error(/credit balance|saldo/i.test(m)?'Tu saldo de Claude se ha agotado. Añade saldo en console.anthropic.com.':r.status===401?'La clave de Claude no es válida.':r.status===403?'Esa clave no tiene permiso.':r.status===429?'Claude ha alcanzado su límite ahora mismo.':r.status>=500?'Claude está saturado ahora mismo.':'Claude ha rechazado la petición.');
+    e.status=r.status;e.detalle=m;throw e;
+  }
+  return j;
+}
+async function analizarClaude(txt,cfg){
+  const base={model:cfg.modelo||'claude-opus-5-5',max_tokens:2500,system:SISTEMA,messages:[{role:'user',content:promptUsuario(txt)}]};
+  const variantes=[{output_config:{effort:'low',format:{type:'json_schema',schema:ESQUEMA}}},{output_config:{effort:'low'}},{}];
+  let ultimo=null;
+  for(const v of variantes){
+    try{
+      const j=await llamarClaude(cfg,Object.assign({},base,v));
+      if(j.stop_reason==='refusal')throw new Error('Claude no ha querido procesar este relato.');
+      const t=(j.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+      return normalizaClaude(parseJson(t));
+    }catch(e){
+      if(e.status===400&&!/credit balance|saldo/i.test(e.detalle||'')){ultimo=e;continue}
+      throw e;
+    }
+  }
+  throw ultimo||new Error('Claude no ha respondido.');
+}
+function ajustesClaude(){
+  const cfg=claudeCfg();let cerrar=()=>{};
+  const key=h('input',{id:'k-key',type:'password',autocomplete:'off',autocapitalize:'off',spellcheck:'false',placeholder:cfg.key?'Clave guardada. Pega otra para cambiarla':'Pega aquí tu clave (empieza por sk-ant-)'});
+  const modelo=h('select',{id:'k-mod'},MODELOS.map(([v,t])=>h('option',{value:v,selected:v===(cfg.modelo||'claude-opus-5-5')},t)));
+  const on=h('input',{id:'k-on',type:'checkbox',style:'width:24px;min-height:24px;height:24px;flex:none',checked:!!cfg.key&&cfg.on!==false});
+  const estado=h('div',{class:'hint',role:'status'});
+  const bTest=h('button',{type:'button',class:'btn ghost small',onclick:async()=>{
+    const k=key.value.trim()||cfg.key;if(!k){estado.textContent='Pega primero la clave.';return}
+    bTest.disabled=true;estado.textContent='Probando…';
+    try{await llamarClaude({key:k},{model:modelo.value,max_tokens:300,messages:[{role:'user',content:'Responde solo con la palabra: listo'}]});estado.textContent='Funciona. Claude responde con esta clave.'}
+    catch(e){estado.textContent=(e.message||'No ha funcionado.')+(e.status?' (código '+e.status+')':'')}
+    bTest.disabled=false;
+  }},'Probar la clave');
+  const quitar=h('button',{type:'button',class:'btn ghost',onclick:()=>{claudeGuardar({});cerrar();render()}},'Quitar la clave de este móvil');
+  const body=h('div',{},
+    h('p',{style:'margin:8px 0'},'Con una clave de Anthropic, Claude lee cada llamada y rellena la ficha con mucha más precisión que las reglas del móvil. Cuesta unos céntimos por llamada.'),
+    h('div',{class:'meta'},h('b',{},'1. '),'Entra en console.anthropic.com, crea una cuenta y añade saldo (con 5 € vas sobrado).'),
+    h('div',{class:'meta',style:'margin-top:4px'},h('b',{},'2. '),'En «API keys» pulsa «Create key» y copia la clave.'),
+    h('div',{class:'meta',style:'margin-top:4px'},h('b',{},'3. '),'Pégala aquí. En el panel puedes poner un límite de gasto mensual.'),
+    h('label',{for:'k-key'},'Clave de Claude'),key,
+    h('label',{for:'k-mod'},'Modelo'),modelo,
+    h('div',{class:'row',style:'justify-content:flex-start;margin-top:14px'},on,h('label',{for:'k-on',style:'margin:0;text-transform:none;font-size:15px;color:var(--fg);letter-spacing:0'},'Usar Claude al rellenar las llamadas')),
+    h('div',{class:'acts'},bTest),estado,
+    h('div',{class:'hint',style:'margin-top:10px'},'La clave se guarda solo en este móvil. Al rellenar, se envía a Anthropic el texto de la llamada, sin nombres ni teléfonos. Si no hay conexión o falla, la app usa las reglas del móvil.'));
+  cerrar=sheet('Claude (opcional)',body,{label:'Guardar',extra:cfg.key?quitar:null,save:async()=>{
+    const k=key.value.trim()||cfg.key||'';
+    if(on.checked&&!k)throw new Error('Pega la clave para activar Claude.');
+    if(k&&!/^sk-ant-/.test(k))throw new Error('La clave debería empezar por sk-ant-. Cópiala otra vez entera.');
+    claudeGuardar({key:k,modelo:modelo.value,on:on.checked});render();
+  }});
+}
+
 // ---------- Registrar llamada ----------
+const uni=(a,b)=>[...new Set([...a,...b])];
 function registrarLlamada(c,numeroIni){
-  let res='';const estado=h('select',{id:'l-estado'},ESTADOS.map(f=>h('option',{value:f,selected:f===c.estado},f)));
+  let res='',resAuto='',propIA='';
+  const estado=h('select',{id:'l-estado'},ESTADOS.map(f=>h('option',{value:f,selected:f===c.estado},f)));
   const prox=h('input',{id:'l-prox',type:'date',value:c.proxima&&c.proxima>=hoy()?c.proxima:''});
+  const prio=picker(['alta','media','baja'],[c.prioridad||'media'],{single:true,custom:false});
   const R=picker(RESULTADOS,[],{single:true,custom:false,onChange:v=>{res=v[0];
     if(res==='No contestó'){prox.value=mas(1)}
     if(res==='Hablamos'){prox.value=mas(7);if(estado.value==='Nuevo')estado.value='Contactado'}
@@ -201,28 +302,52 @@ function registrarLlamada(c,numeroIni){
     if(res==='Interesado'){prox.value=mas(3);estado.value='Interesado'}
     if(res==='No le interesa'){prox.value='';estado.value='Descartado'}}});
   const resumen=h('textarea',{id:'l-res',placeholder:'¿Qué habéis hablado? Qué te ha dicho, qué le has ofrecido…'});
-  const dol=picker(DOLORES,[]),nec=picker(NECESIDADES,[]);
+  const dol=picker(DOLORES,[]),nec=picker(NECESIDADES,[]),obj=picker(OBJECIONES,[]);
+  // dudas
   const dudas=[],dudBox=h('div',{class:'chips',style:'margin-top:8px'}),dudIn=h('input',{id:'l-dud',type:'text',placeholder:'Ej. ¿Qué comisión cobráis?',enterkeyhint:'done'});
   const dudDraw=()=>dudBox.replaceChildren(...dudas.map((t,i)=>h('button',{type:'button',class:'chip on',onclick:()=>{dudas.splice(i,1);dudDraw()}},t+' ×')));
   const dudAdd=()=>{const v=dudIn.value.trim();if(v){dudas.push(v);dudIn.value='';dudDraw()}};
   dudIn.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();dudAdd()}});
-  const tarea=h('input',{id:'l-tarea',type:'text',placeholder:'Ej. Mandarle la propuesta por correo'});
+  // tareas (varias, cada una con su fecha)
+  const tareas=[],tareasBox=h('div',{class:'list',style:'gap:8px'});
+  const tareasDraw=()=>tareasBox.replaceChildren(...tareas.map((t,i)=>h('div',{class:'card trow'},
+    h('input',{type:'text',value:t.t,'aria-label':'Tarea',placeholder:'Ej. Mandarle la propuesta',oninput:e=>{t.t=e.target.value}}),
+    h('div',{class:'row'},h('input',{type:'date',value:t.f||'','aria-label':'Fecha de la tarea',oninput:e=>{t.f=e.target.value}}),h('button',{type:'button',class:'btn ghost small',onclick:()=>{tareas.splice(i,1);tareasDraw()}},'Quitar')))));
+  // frases que no se han sabido clasificar
+  let sc=[];const scBox=h('div',{class:'list',style:'gap:8px'});
+  const scDraw=()=>scBox.replaceChildren(...(sc.length?[h('label',{},'Frases que no he sabido clasificar'),...sc.map(t=>h('div',{class:'card'},
+    h('div',{style:'overflow-wrap:anywhere'},t),
+    h('div',{class:'chips',style:'margin-top:8px'},[
+      ['Dolor',x=>dol.set(uni(dol.get(),[x]))],['Necesidad',x=>nec.set(uni(nec.get(),[x]))],['Duda',x=>{dudas.push(x);dudDraw()}],
+      ['Objeción',x=>obj.set(uni(obj.get(),[x]))],['Tarea',x=>{tareas.push({t:x,f:''});tareasDraw()}],['Ignorar',()=>{}]
+    ].map(([n,fn])=>h('button',{type:'button',class:'chip',onclick:()=>{fn(t.length>90?t.slice(0,90):t);sc=sc.filter(y=>y!==t);scDraw()}},n)))))]:[]));
   const num=h('input',{id:'l-num',type:'tel',inputmode:'tel',value:numeroIni||c.telefono||'',placeholder:'Número al que has llamado'});
   const libre=h('textarea',{id:'l-libre',style:'min-height:120px',placeholder:'Cuéntalo como se lo contarías a alguien: «He hablado con Almudena, le preocupa el papeleo, me ha preguntado la comisión y quedamos en que le llamo el jueves».'});
   const estadoIA=h('div',{class:'hint',role:'status'});
-    const bIA=h('button',{type:'button',class:'btn small',onclick:()=>{
-    const txt=libre.value.trim();if(!txt){estadoIA.textContent='Escribe o dicta primero cómo ha ido.';return}
-    const r=analizarLocal(txt,c);
-    if(r.resultado){res=r.resultado;R.set([res])}
-    if(!resumen.value.trim())resumen.value=txt.length>600?txt.slice(0,600)+'…':txt;
-    dol.set([...new Set([...dol.get(),...r.dolores])]);nec.set([...new Set([...nec.get(),...r.necesidades])]);
-    r.dudas.forEach(t=>{if(!dudas.includes(t))dudas.push(t)});dudDraw();
-    if(r.estado)estado.value=r.estado;
+  const aplicar=(r,via,nota)=>{
+    if(RESULTADOS.includes(r.resultado)){res=r.resultado;R.set([res])}
+    if(r.resumen&&(!resumen.value.trim()||resumen.value===resAuto)){resumen.value=r.resumen;resAuto=r.resumen}
+    dol.set(uni(dol.get(),r.dolores||[]));nec.set(uni(nec.get(),r.necesidades||[]));obj.set(uni(obj.get(),r.objeciones||[]));
+    (r.dudas||[]).forEach(t=>{if(!dudas.some(x=>x.toLowerCase()===t.toLowerCase()))dudas.push(t)});dudDraw();
+    if(ESTADOS.includes(r.estado))estado.value=r.estado;
     if(r.proxima)prox.value=r.proxima;
-    if(r.tarea&&!tarea.value.trim())tarea.value=r.tarea;
-    estadoIA.textContent='Hecho. He propuesto los campos de abajo: revísalos antes de guardar.';
-  }},'Rellenar campos');
-    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(['alta','media','baja'].includes(r.prioridad))prio.set([r.prioridad]);
+    if(r.propiedad)propIA=r.propiedad;
+    (r.tareas||[]).forEach(t=>{if(t&&t.t&&!tareas.some(x=>x.t.toLowerCase()===t.t.toLowerCase()))tareas.push({t:t.t,f:t.f||''})});tareasDraw();
+    sc=uni(sc,r.sinClasificar||[]);scDraw();
+    estadoIA.textContent=(nota?nota+' ':'')+'Listo con '+via+'. Revisa la ficha de abajo y guarda.';
+  };
+  const bIA=h('button',{type:'button',class:'btn small',onclick:async()=>{
+    const txt=libre.value.trim();if(!txt){estadoIA.textContent='Escribe o dicta primero cómo ha ido.';return}
+    bIA.disabled=true;let r=null,via='las reglas del móvil',nota='';
+    if(claudeListo()){
+      estadoIA.textContent='Claude está leyendo la llamada…';
+      try{r=await analizarClaude(txt,claudeCfg());via='Claude'}catch(e){nota=((e&&e.message)||'Claude no ha respondido.')+' He usado las reglas del móvil.'}
+    }
+    if(!r)r=analizarLocal(txt,c);
+    aplicar(r,via,nota);bIA.disabled=false;
+  }},claudeListo()?'Rellenar con Claude':'Rellenar campos');
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   let bMic=null;
   if(SR){
     let escuchando=false,paro=false,base='',rec=null;
@@ -246,17 +371,27 @@ function registrarLlamada(c,numeroIni){
       base=libre.value.trim();escuchando=true;paro=false;bMic.textContent='Parar y rellenar';estadoIA.textContent='Escuchando…';
       try{ini()}catch(e){escuchando=false;bMic.textContent='Hablar'}}},'Hablar');
   }
-  const body=h('div',{},h('div',{class:'meta'},c.nombre),campo('l-num','Número',num),h('label',{for:'l-libre'},'Cuéntame la llamada'),libre,h('div',{class:'acts'},bMic,bIA),estadoIA,h('div',{class:'hint'},SR?'Pulsa «Hablar», cuenta la llamada con tus palabras y pulsa «Parar y rellenar». También puedes escribirlo. Revisa los campos antes de guardar.':'Escribe la llamada o usa el micrófono del teclado del móvil, y pulsa «Rellenar campos». Revisa los campos antes de guardar.'),h('label',{},'¿Cómo ha ido?'),R,campo('l-res','Resumen',resumen),h('label',{},'Dolores detectados'),dol,h('label',{},'Necesidades detectadas'),nec,h('label',{for:'l-dud'},'Dudas que ha preguntado'),h('div',{class:'addrow'},dudIn,h('button',{type:'button',class:'btn ghost small',onclick:dudAdd},'Añadir')),dudBox,h('div',{class:'hint'},'Si repite una duda, la ficha cuenta cuántas veces la ha preguntado.'),campo('l-estado','Estado después de la llamada',estado),campo('l-prox','Próxima llamada',prox),hoyOpciones(prox),campo('l-tarea','Tarea pendiente (opcional)',tarea));
+  const body=h('div',{},h('div',{class:'meta'},c.nombre),campo('l-num','Número',num),h('label',{for:'l-libre'},'Cuéntame la llamada'),libre,
+    h('div',{class:'acts'},bMic,bIA),estadoIA,
+    h('div',{class:'hint'},SR?'Pulsa «Hablar», cuenta la llamada con tus palabras y pulsa «Parar y rellenar». También puedes escribirlo. Revisa los campos antes de guardar.':'Escribe la llamada o usa el micrófono del teclado del móvil, y pulsa «Rellenar campos». Revisa los campos antes de guardar.'),
+    scBox,
+    h('label',{},'¿Cómo ha ido?'),R,campo('l-res','Resumen',resumen),
+    h('label',{},'Dolores detectados'),dol,h('label',{},'Necesidades detectadas'),nec,h('label',{},'Objeciones (lo que le frena)'),obj,
+    h('label',{for:'l-dud'},'Dudas que ha preguntado'),h('div',{class:'addrow'},dudIn,h('button',{type:'button',class:'btn ghost small',onclick:dudAdd},'Añadir')),dudBox,
+    h('div',{class:'hint'},'Si repite una duda, la ficha cuenta cuántas veces la ha preguntado.'),
+    h('label',{},'Tareas pendientes'),tareasBox,h('div',{class:'acts'},h('button',{type:'button',class:'btn ghost small',onclick:()=>{tareas.push({t:'',f:''});tareasDraw()}},'+ Añadir tarea')),
+    campo('l-estado','Estado después de la llamada',estado),h('label',{},'Prioridad'),prio,campo('l-prox','Próxima llamada',prox),hoyOpciones(prox));
   sheet('Registrar llamada',body,{label:'Guardar llamada',save:async()=>{
     if(!res)throw new Error('Elige cómo ha ido la llamada.');
-    dudAdd();const now=new Date().toISOString(),dl=dol.get(),nc=nec.get();
-    await db.collection('llamadas').add({contactoId:c.id,fecha:now,resultado:res,resumen:resumen.value.trim(),relato:libre.value.trim(),numero:num.value.trim(),dolores:dl,necesidades:nc,dudas:dudas.slice()});
+    dudAdd();const now=new Date().toISOString(),dl=dol.get(),nc=nec.get(),ob=obj.get(),tf=tareas.filter(t=>t.t.trim());
+    await db.collection('llamadas').add({contactoId:c.id,fecha:now,resultado:res,resumen:resumen.value.trim(),relato:libre.value.trim(),numero:num.value.trim(),dolores:dl,necesidades:nc,objeciones:ob,dudas:dudas.slice(),tareas:tf.map(t=>t.t.trim())});
     const du=(c.dudas||[]).map(x=>({t:x.t,n:x.n}));
     for(const t of dudas){const f=du.find(x=>x.t.toLowerCase()===t.toLowerCase());f?f.n++:du.push({t,n:1})}
-    await db.doc('contactos/'+c.id).update({telefono:c.telefono||num.value.trim(),estado:estado.value,proxima:prox.value||'',ultima:now,nLlamadas:(c.nLlamadas||0)+1,dolores:[...new Set([...(c.dolores||[]),...dl])],necesidades:[...new Set([...(c.necesidades||[]),...nc])],dudas:du,actualizado:now});
-    if(tarea.value.trim())await db.collection('tareas').add({contactoId:c.id,texto:tarea.value.trim(),vence:prox.value||'',hecha:false,creada:now});
+    await db.doc('contactos/'+c.id).update({telefono:c.telefono||num.value.trim(),propiedad:c.propiedad||propIA||'',estado:estado.value,prioridad:prio.get()[0]||c.prioridad||'media',proxima:prox.value||'',ultima:now,nLlamadas:(c.nLlamadas||0)+1,dolores:uni(c.dolores||[],dl),necesidades:uni(c.necesidades||[],nc),objeciones:uni(c.objeciones||[],ob),dudas:du,actualizado:now});
+    for(const t of tf)await db.collection('tareas').add({contactoId:c.id,texto:t.t.trim(),vence:t.f||'',hecha:false,creada:now});
   }});
 }
+
 function nuevaTarea(c){
   const texto=h('input',{id:'t-texto',type:'text',placeholder:'¿Qué hay que hacer?'}),vence=h('input',{id:'t-vence',type:'date'});
   const sel=h('select',{id:'t-con'},h('option',{value:''},'Sin contacto'),S.c.slice().sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'')).map(x=>h('option',{value:x.id,selected:c&&c.id===x.id},x.nombre)));
@@ -268,7 +403,7 @@ async function marcar(t,v){await db.doc('tareas/'+t.id).update({hecha:v,cerrada:
 
 // ---------- Contactos del móvil: elegir a quién has llamado ----------
 const norm=s=>String(s||'').replace(/\D/g,'').slice(-9);
-async function crearFicha(d){const now=new Date().toISOString();const f=Object.assign({telefono:'',email:'',localidad:'',propiedad:'',fuente:'',estado:'Nuevo',prioridad:'media',proxima:'',dolores:[],necesidades:[],dudas:[],notas:'',nLlamadas:0,ultima:'',creado:now,actualizado:now},d);const r=await db.collection('contactos').add(f);return Object.assign({id:r.id},f)}
+async function crearFicha(d){const now=new Date().toISOString();const f=Object.assign({telefono:'',email:'',localidad:'',propiedad:'',fuente:'',estado:'Nuevo',prioridad:'media',proxima:'',dolores:[],necesidades:[],objeciones:[],dudas:[],notas:'',nLlamadas:0,ultima:'',creado:now,actualizado:now},d);const r=await db.collection('contactos').add(f);return Object.assign({id:r.id},f)}
 function elegirPersona(){
   const q=h('input',{id:'q-persona',type:'search',placeholder:'Escribe el nombre: Almudena…',autocomplete:'off'});
   const lista=h('div',{class:'list',style:'margin-top:12px'});let close=()=>{};
@@ -335,10 +470,10 @@ function vistaHoy(){
 function vistaContactos(){
   const q=ui.q.trim().toLowerCase(),f=ui.filtro;
   let L=S.c.filter(c=>f==='Todos'||(f==='Activos'?activo(c):c.estado===f));
-  if(q)L=L.filter(c=>[c.nombre,c.localidad,c.propiedad,c.telefono,c.notas,...(c.dolores||[]),...(c.necesidades||[])].join(' ').toLowerCase().includes(q));
+  if(q)L=L.filter(c=>[c.nombre,c.localidad,c.propiedad,c.telefono,c.notas,...(c.dolores||[]),...(c.necesidades||[]),...(c.objeciones||[])].join(' ').toLowerCase().includes(q));
   L.sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||''));
   const s=h('input',{class:'search',type:'search',id:'busca',placeholder:'Buscar por nombre, pueblo, dolor…',value:ui.q,oninput:e=>{ui.q=e.target.value;const pos=e.target.selectionStart;render();const n=document.getElementById('busca');n.focus();n.setSelectionRange(pos,pos)}});
-  return[h('div',{class:'acts',style:'margin-top:16px'},h('button',{class:'btn small',type:'button',onclick:()=>editarContacto()},'+ Contacto'),h('button',{class:'btn ghost small',type:'button',onclick:()=>copiaSeguridad()},'Copia de seguridad')),s,h('div',{class:'filters'},['Activos','Todos',...ESTADOS].map(x=>h('button',{type:'button',class:'chip'+(f===x?' on':''),onclick:()=>{ui.filtro=x;render()}},x))),
+  return[h('div',{class:'acts',style:'margin-top:16px'},h('button',{class:'btn small',type:'button',onclick:()=>editarContacto()},'+ Contacto'),h('button',{class:'btn ghost small',type:'button',onclick:()=>copiaSeguridad()},'Copia de seguridad'),h('button',{class:'btn ghost small',type:'button',onclick:()=>ajustesClaude()},claudeListo()?'Claude: activado':'Activar Claude')),s,h('div',{class:'filters'},['Activos','Todos',...ESTADOS].map(x=>h('button',{type:'button',class:'chip'+(f===x?' on':''),onclick:()=>{ui.filtro=x;render()}},x))),
     h('div',{class:'list',style:'margin-top:8px'},L.length?L.map(tarjeta):vacio(S.c.length?'Nadie con ese filtro':'Aún no hay contactos',S.c.length?'Prueba con otro estado o borra la búsqueda.':'Añade el primero con el botón de abajo.'))];
 }
 function ficha(c){
@@ -355,10 +490,10 @@ function ficha(c){
     h('div',{class:'stats',style:'margin-top:12px'},h('div',{class:'stat'},h('b',{},String(c.nLlamadas||0)),h('span',{},'LLAMADAS')),h('div',{class:'stat'},h('b',{style:'font-size:22px'},hace(c.ultima)),h('span',{},'ÚLTIMA')),h('div',{class:'stat'},h('b',{style:'font-size:22px'},c.proxima?fechaBonita(c.proxima):'—'),h('span',{},'PRÓXIMA'))),
     h('h2',{},'Dolores'),(c.dolores||[]).length?h('div',{class:'chips'},c.dolores.map(t=>h('span',{class:'tag dolor'},t))):h('div',{class:'meta'},'Todavía no has apuntado ninguno.'),
     h('h2',{},'Necesidades'),(c.necesidades||[]).length?h('div',{class:'chips'},c.necesidades.map(t=>h('span',{class:'tag need'},t))):h('div',{class:'meta'},'Todavía no has apuntado ninguna.'),
-    h('h2',{},'Dudas que repite'),dud.length?h('div',{class:'chips'},dud.map(d=>h('span',{class:'tag'},d.t,d.n>1?h('b',{},'×'+d.n):null))):h('div',{class:'meta'},'Ninguna duda apuntada.'),
+    h('h2',{},'Objeciones'),(c.objeciones||[]).length?h('div',{class:'chips'},c.objeciones.map(t=>h('span',{class:'tag obj'},t))):h('div',{class:'meta'},'Ninguna objeción apuntada.'),h('h2',{},'Dudas que repite'),dud.length?h('div',{class:'chips'},dud.map(d=>h('span',{class:'tag'},d.t,d.n>1?h('b',{},'×'+d.n):null))):h('div',{class:'meta'},'Ninguna duda apuntada.'),
     c.notas?[h('h2',{},'Observaciones'),h('div',{class:'card',style:'white-space:pre-wrap;overflow-wrap:anywhere'},c.notas)]:null,
     h('h2',{},'Tareas'),h('div',{class:'list'},ts.map(tareaFila),h('button',{class:'btn ghost',type:'button',onclick:()=>nuevaTarea(c)},'+ Tarea para '+(c.nombre||'este contacto').split(' ')[0])),
-    h('h2',{},'Historial',h('small',{},ll.length+'')),ll.length?h('div',{class:'tl'},ll.map(x=>h('div',{},h('div',{class:'row',style:'justify-content:flex-start;flex-wrap:wrap'},h('b',{},horaBonita(x.fecha)),h('span',{class:'pill'},x.resultado),x.numero?h('span',{class:'meta'},x.numero):null),x.resumen?h('div',{style:'white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px'},x.resumen):null,(x.dudas||[]).length?h('div',{class:'meta'},'Preguntó: '+x.dudas.join(' · ')):null,(x.dolores||[]).length||(x.necesidades||[]).length?h('div',{class:'chips',style:'margin-top:6px'},(x.dolores||[]).map(t=>h('span',{class:'tag dolor'},t)),(x.necesidades||[]).map(t=>h('span',{class:'tag need'},t))):null,x.relato?h('details',{style:'margin-top:6px'},h('summary',{class:'meta'},'Lo que contaste'),h('div',{style:'white-space:pre-wrap;overflow-wrap:anywhere'},x.relato)):null))):h('div',{class:'meta'},'Aún no has llamado. Pulsa «Registrar llamada» cuando cuelgues.')
+    h('h2',{},'Historial',h('small',{},ll.length+'')),ll.length?h('div',{class:'tl'},ll.map(x=>h('div',{},h('div',{class:'row',style:'justify-content:flex-start;flex-wrap:wrap'},h('b',{},horaBonita(x.fecha)),h('span',{class:'pill'},x.resultado),x.numero?h('span',{class:'meta'},x.numero):null),x.resumen?h('div',{style:'white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px'},x.resumen):null,(x.dudas||[]).length?h('div',{class:'meta'},'Preguntó: '+x.dudas.join(' · ')):null,(x.dolores||[]).length||(x.necesidades||[]).length||(x.objeciones||[]).length?h('div',{class:'chips',style:'margin-top:6px'},(x.dolores||[]).map(t=>h('span',{class:'tag dolor'},t)),(x.necesidades||[]).map(t=>h('span',{class:'tag need'},t)),(x.objeciones||[]).map(t=>h('span',{class:'tag obj'},t))):null,(x.tareas||[]).length?h('div',{class:'meta',style:'margin-top:4px'},'Tareas: '+x.tareas.join(' · ')):null,x.relato?h('details',{style:'margin-top:6px'},h('summary',{class:'meta'},'Lo que contaste'),h('div',{style:'white-space:pre-wrap;overflow-wrap:anywhere'},x.relato)):null))):h('div',{class:'meta'},'Aún no has llamado. Pulsa «Registrar llamada» cuando cuelgues.')
   ];
 }
 
@@ -375,45 +510,226 @@ function render(){
   if(foco){const n=document.getElementById('busca');if(n)n.focus()}
 }
 
-// ---------- Lectura del relato de la llamada (reglas sencillas, sin enviar nada fuera del móvil) ----------
-const KW_DOL={'Gestión que le quita tiempo':/gesti[oó]n|no tiene tiempo|agobi|se le hace (pesado|cuesta)|le cuesta (llevar|gestionar)/,'Pocas reservas':/pocas reservas|poca ocupaci|no se llena|no alquila|vac[ií]a/,'Precio mal ajustado':/no sabe (qu[eé] )?precio|precio (muy )?(bajo|alto|mal)|cobra (poco|muy)|tarifa/,'Huéspedes problemáticos':/hu[eé]spedes? (problem|ruidos|conflict)|fiestas|destrozos|quejas de (los )?hu[eé]spedes/,'Limpieza y lavandería':/problemas? (con )?(la )?limpieza|limpieza (mala|cara|complicada)|lavander|ropa de cama|toallas/,'Papeleo y licencia':/papeleo|licencia|\bvut\b|burocrac|tr[aá]mites?|registro de viajeros|hospedajes/,'Anuncio y fotos flojos':/fotos|anuncio|descripci[oó]n del/,'Impuestos y facturas':/impuest|factura|hacienda|\biva\b|irpf|declaraci[oó]n/,'Vive lejos':/vive (lejos|en (madrid|barcelona|zaragoza|valencia|bilbao))|no vive (aqu|en la zona)|est[aá] lejos/};
-const KW_NEC={'Más ocupación':/m[aá]s (ocupaci|reservas)|llenar|ocupaci[oó]n/,'Subir precios':/subir (el )?precio|cobrar m[aá]s|rentabilidad|ganar m[aá]s/,'Que le quiten el trabajo':/(se lo|le) (gestion|lleve|encargu)|quitar(se)? (el )?trabajo|delegar|no quiere (gestionar|ocuparse)/,'Mejor anuncio':/mejor(ar)? (el )?anuncio|fotos nuevas|mejores fotos|fotos profesionales/,'Limpieza fiable':/limpieza (fiable|buena)|alguien (que )?limpi/,'Informes claros':/informes?|transparencia|cuentas claras/,'Seguridad en cobros':/garant[ií]a|seguro de|cobros? seguros|impag/,'Reformar la casa':/reform|\bobras?\b|amuebl|mobiliario/,'Licencia VUT':/\bvut\b|sacar (la )?licencia|necesita (la )?licencia/};
-const DIAS_SEM=['domingo','lunes','martes','mi[eé]rcoles','jueves','viernes','s[aá]bado'];
-const NUM_PAL={un:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,diez:10,quince:15};
-function fechaDe(t){
-  const base=new Date();base.setHours(0,0,0,0);const f=n=>{const d=new Date(base);d.setDate(d.getDate()+n);return dstr(d)};let m;
-  if(/pasado ma[ñn]ana/.test(t))return f(2);
-  if(/(?<!por la |de la |esta |la )\bma[ñn]ana\b/.test(t))return f(1);
-  if((m=t.match(/(?:en|dentro de) (\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|diez|quince) (d[ií]as?|semanas?|mes(?:es)?)/))){const n=NUM_PAL[m[1]]||+m[1];const u=m[2][0]==='d'?1:m[2][0]==='s'?7:30;return f(n*u)}
-  for(let i=0;i<7;i++){if(new RegExp('(?:el |este |pr[oó]ximo |el pr[oó]ximo )'+DIAS_SEM[i]).test(t)){let d=(i-base.getDay()+7)%7;if(d===0)d=7;return f(d)}}
-  if(/semana (que viene|pr[oó]xima)/.test(t))return f(7);
-  if(/(mes que viene|pr[oó]ximo mes)/.test(t))return f(30);
+// ---------- Lectura del relato de la llamada (reglas locales, no sale nada del móvil) ----------
+const quitaAcc=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const cap=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
+const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const DIAS_SEM=['domingo','lunes','martes','miercoles','jueves','viernes','sabado'];
+const NUM_PAL={un:1,una:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,doce:12,quince:15,veinte:20,treinta:30};
+const numDe=s=>NUM_PAL[s]||(+s)||0;
+const OBJECIONES=['Le parece caro','Ya tiene gestora','Lo gestiona un familiar','Prefiere llevarlo él','Desconfía','Quiere pensarlo','No es el momento','Mala experiencia previa','Casa no preparada','Decide otra persona','Compara con otra empresa'];
+const KW_DOL={
+  'Gestión que le quita tiempo':/no tiene tiempo|agobi\w* (?:con )?(?:la )?gestion|le cuesta (?:llevar|gestionar)|mucho trabajo|se le hace pesad|le quita (?:mucho )?tiempo|le lleva (?:mucho|demasiado) tiempo|pierde (?:mucho )?tiempo|mucho tiempo (?:en|contestando|gestionando|contestar|organizar|atender|llevando|llevar)/,
+  'Pocas reservas':/pocas reservas|poca ocupacion|poco ocupad|no se llena|no alquila|baja ocupacion|esta vacia|ocupacion baja|pocos huespedes|casi no (?:recibe|tiene|hay) reservas|no recibe (?:muchas )?reservas|sin reservas|poca visibilidad|vacia (?:casi )?(?:todo|gran parte|siempre)|casi siempre vacia|tiene (?:la casa )?vacia|casi nada en (?:invierno|temporada baja)|en invierno casi nada|temporada baja (?:floja|vacia|muerta|mala)/,
+  'Precio mal ajustado':/no sabe (?:que |como )?(?:poner |ponerle )?(?:los )?precios?|precios? (?:muy )?(?:bajos?|altos?|mal)|cobra (?:poco|muy)|precio fijo|tarifas? (?:fija|plana)/,
+  'Huéspedes problemáticos':/huespedes? (?:problem|ruidos|conflict|mal educad)|fiestas|destrozos|quejas de (?:los )?huespedes|ruidosos/,
+  'Limpieza y lavandería':/problemas? (?:con )?(?:la )?limpieza|limpieza (?:mala|cara|complicada)|lavander|ropa de cama|toallas/,
+  'Papeleo y licencia':/papeleo|licencia|\bvut\b|burocrac|tramites?|registro de viajeros|hospedajes|permisos?/,
+  'Anuncio y fotos flojos':/fotos (?:malas|antiguas|flojas|viejas)|anuncio (?:flojo|antiguo|malo)|mal anuncio|no tiene fotos|sin fotos/,
+  'Impuestos y facturas':/impuest|factur|hacienda|\biva\b|irpf|declaracion|fiscalidad|retenciones/,
+  'Vive lejos':/vive (?:lejos|fuera|en (?:madrid|barcelona|zaragoza|valencia|bilbao|sevilla|otra ciudad))|no vive (?:aqui|en la zona|cerca)|esta lejos|reside fuera/};
+const KW_DOL_P={'Gestión que le quita tiempo':/gestion|trabajo|llevarlo|llevar la casa/,'Pocas reservas':/reservas|ocupacion/,'Precio mal ajustado':/precio/,'Huéspedes problemáticos':/huesped/,'Limpieza y lavandería':/limpieza/,'Anuncio y fotos flojos':/anuncio|fotos/,'Vive lejos':/lejos/};
+const KW_NEC={
+  'Más ocupación':/mas (?:ocupacion|reservas|huespedes|alquileres)|llenar|aumentar la ocupacion/,
+  'Subir precios':/subir (?:el |los |las )?(?:precios?|tarifas?)|cobrar mas|rentabilidad|ganar mas|mas ingresos|mejores ingresos/,
+  'Que le quiten el trabajo':/(?:se lo|le|nos) (?:gestion|lleve|encarg)\w*|despreocup|quitar(?:se)? (?:el )?(?:trabajo|marron|preocupaciones)|delegar|no quiere (?:gestionar|ocuparse|complicarse)|llevemos (?:todo|la gestion)/,
+  'Mejor anuncio':/mejor(?:ar)? (?:el )?anuncio|fotos (?:nuevas|profesionales)|mejores fotos|revis\w+ (?:el )?anuncio|nuevo anuncio/,
+  'Limpieza fiable':/limpieza (?:fiable|buena|de confianza)|alguien (?:que )?limpie|equipo de limpieza|llevemos (?:el tema de )?(?:la )?limpieza/,
+  'Informes claros':/informes?|transparencia|cuentas claras/,
+  'Seguridad en cobros':/garantia de cobro|cobros? seguros?|impagos?/,
+  'Reformar la casa':/reform|\bobras?\b|amuebl|mobiliario|redecor/,
+  'Licencia VUT':/\bvut\b|sacar (?:la )?licencia|necesita (?:la )?licencia|tramitar (?:la )?licencia/};
+const KW_NEC_P={'Más ocupación':/ocupacion|reservas/,'Subir precios':/precios/,'Que le quiten el trabajo':/gestion|encarg|llevar/,'Mejor anuncio':/anuncio|fotos/,'Limpieza fiable':/limpieza/,'Informes claros':/informe/,'Reformar la casa':/reform|obras/,'Licencia VUT':/licencia/};
+const KW_OBJ={
+  'Le parece caro':/parece (?:muy |demasiado )?(?:caro|cara|mucho|mucha|excesiv|alto|alta|elevad|una barbaridad|una exageracion|abusiv|un robo)|comision (?:alta|elevada|muy alta)|(?:es|son) (?:muy )?(?:caro|cara|caros|caras)\b|demasiado (?:caro|cara|cobrar)/,
+  'Ya tiene gestora':/la tiene alquilada (?:todo el ano )?(?:a|con) (?:una|un)|ya tiene (?:una |un )?(?:gestora|gestor|empresa|agencia|alguien|quien (?:se lo|lo|le))|trabaja con (?:una )?(?:gestora|empresa|agencia)|esta con (?:una )?(?:gestora|empresa|agencia)/,
+  'Lo gestiona un familiar':/(?:lo|la) (?:lleva|gestiona|hace|administra|cuida|atiende) (?:su|el|la|un|una) (?:hij[oa]|familiar|herman[oa]|prim[oa]|sobrin[oa]|marido|mujer|pareja|suegr[oa]|vecin[oa]|amig[oa]|cunad[oa]|nuera|yerno|padre|madre|padres)|se encarga (?:su|el|la) (?:hij[oa]|familiar|herman[oa]|prim[oa]|sobrin[oa]|marido|mujer|pareja|suegr[oa])/,
+  'Prefiere llevarlo él':/prefiere (?:llevarlo|gestionarlo|seguir|hacerlo|ocuparse|encargarse)|(?:lo|la) (?:lleva|gestiona|hace) (?:el|ella) mism[oa]|no quiere perder el control/,
+  'Desconfía':/desconf|no se fia|no lo ve claro|no le convence|le da (?:desconfianza|cosa|mala espina)|le genera dudas|miedo (?:de|a) (?:dar|firmar|que le (?:enganen|estafen))/,
+  'Quiere pensarlo':/(?:lo|la) (?:va a|tiene que|quiere) pensar|se lo piensa|pensarselo|lo pensara|consultarlo|hablarlo con|lo tiene que (?:ver|hablar|consultar)|\blo (?:piensa|pienso)\b|me lo pienso|lo va a pensar|me dira algo|dejame pensar/,
+  'No es el momento':/no es el momento|\bde momento\b|\bpor ahora\b|mas adelante|no tiene prisa|sin prisa|despues de la temporada|cuando termine|cuando acabe|el ano que viene|el proximo ano/,
+  'Mala experiencia previa':/lo que le (?:hizo|hicieron|paso)|(?:una|otra) agencia le|se (?:quemo|escaldo)|mala experiencia|malas experiencias|experiencia (?:negativa|mala)|(?:otra|otras) gestoras? (?:le )?(?:fall|enga|dej|estaf)|le (?:fallaron|enganaron|estafaron)|le salio mal/,
+  'Decide otra persona':/\bdeciden\b|decide entre|decide con|herencia|(?:pensar|consultar|hablar)(?:lo|selo)? con (?:sus|su|el|la) (?:herman|hij|marid|mujer|socio|pareja|famil)|(?:quien|el que|la que) decide|(?:lo|eso) decide (?:su|el|la)|decide (?:su|el|la) (?:hij|marid|mujer|herman|pareja|padre|madre)|tiene que (?:hablarlo|consultarlo) con (?:su|el|la)/,
+  'Compara con otra empresa':/dudando entre|comparando|compara(?:ndo)? con|otra (?:empresa|gestora|agencia) que (?:le )?(?:ofrece|cobra|hace|da)|le ofrece menos|mas barat[oa]/,
+  'Casa no preparada':/no esta (?:preparada|lista|reformada|amueblada)|\ben obras\b|sin amueblar|sin reformar|necesita (?:una )?reforma|le faltan (?:cosas|muebles)|hay que reformar/};
+const CUE=new RegExp('\\b(?:me (?:ha )?(?:dicho|dice|comento|comenta|conto|cuenta|explico|explica|contesto|responde|respondio|menciono|menciona|aviso|avisa) que|me (?:ha )?(?:preguntado|pregunto|pregunta|preguntaba|consulto|consulta)|queria saber|quiere saber|tiene dudas?|le (?:preocupa|preocupan|molesta|molestan|agobia|agobian|da (?:miedo|pereza|rabia|problemas)|cuesta|resulta|parece|sale|gusta|gustaria|encantaria|interesa|interesan|interesaria|haria falta|vendria bien|fastidia|importa)|se queja|esta (?:muy |bastante |algo |un poco |poco |nada )?(?:interesad[oa]|preocupad[oa]|inquiet[oa]|nervios[oa]|harto|harta|cansad[oa]|contento|contenta|decidid[oa]|dudando|convencid[oa]|pensando)|necesita|busca|quiere|querria|desea|pretende|prefiere|teme|desconfia|no (?:le )?(?:interesa|quiere|sabe|es el momento)|ya tiene|(?:lo|la) (?:lleva|gestiona|hace|administra)|tiene (?:miedo|problemas?|una mala|ganas|prisa)|ha tenido|(?:le |la |lo )(?:llamo|llamare|vuelvo a llamar|volvere a llamar|intento|escribo)|vuelvo a llamar|volvere a llamar|le (?:mando|envio|preparo|paso|explico|ensenio|hago|pido|busco|consulto|propongo|presento|doy|ofrezco|digo|comento|cuento)|se (?:lo|la) (?:mando|envio|preparo|paso|ensenio|explico|hago|llevo)|(?:mandare|enviare|preparare|pasare|hare|buscare|escribire)|me (?:ha )?(?:pedido|pidio|pide) que|(?:ya )?me (?:dira|avisara|contestara)|quedamos|quedo en|quede en|llamarle|llamarla|llamarlo|hablamos|hablaremos|volvemos a hablar|nos llamamos|pregunta(?:ba|n)?(?: mucho)? (?:por|si|como|cuanto|cuando|que|donde)|tengo que|hay que|voy a|me toca|toca |me (?:manda|envia|pasa|llama|escribe|dara|mandara|enviara|llamara|confirma|confirmara|responde|respondera)|esta pendiente|ademas|tambien|pero|por otro lado|por cierto|luego|despues|entonces|y si)\\b','g');
+const FIN_TRAIL=/\s+(?:y|e|o|pero|ademas|tambien|luego|despues|entonces|en)$/i;
+function trozos(txt){
+  const orig=txt.normalize('NFC').replace(/[ \t]+/g,' ').trim();
+  const n=quitaAcc(orig).toLowerCase();
+  const cortes=new Set([0,orig.length]);let m;
+  const pun=/[.!?;¿\n]+/g;while((m=pun.exec(orig))){cortes.add(m.index);cortes.add(m.index+m[0].length)}
+  const cue=new RegExp(CUE.source,'g');while((m=cue.exec(n)))cortes.add(m.index);
+  const idx=[...cortes].sort((a,b)=>a-b),ps=[];
+  for(let i=0;i<idx.length-1;i++){
+    const raw=orig.slice(idx[i],idx[i+1]);
+    const o=raw.replace(/^[\s,.:;¿?!¡-]+|[\s,.:;¿?!¡]+$/g,'').replace(FIN_TRAIL,'').trim();
+    if(o)ps.push({o,n:quitaAcc(o).toLowerCase(),q:/\?/.test(raw)||/^¿/.test(raw.trim())});
+  }
+  const out=[];
+  for(let i=0;i<ps.length;i++){
+    let p=ps[i];
+    while(i<ps.length-1&&(p.n.split(' ').length<2||/\b(?:no|ya no|que no|nunca)$/.test(p.n)||/\b(?:dicho|dice|comento|comenta|conto|cuenta|explico|explica|contesto|responde|respondio|menciono|menciona|aviso|avisa) que$/.test(p.n))){const q=ps[++i];p={o:p.o+' '+q.o,n:p.n+' '+q.n,q:p.q||q.q}}
+    const lead=/^(?:y tambien|y ademas|tambien|ademas|y(?! si\b)|e)\s+/;
+    if(lead.test(p.n)){const l=lead.exec(p.n)[0].length;p={o:p.o.slice(l),n:p.n.slice(l),q:p.q,cont:true}}
+    if(p.n.split(' ').length>=1&&p.n)out.push(p);
+  }
+  return out;
+}
+function fechaEn(n,hoyLuego){
+  const b=new Date();b.setHours(0,0,0,0);
+  const f=k=>{const d=new Date(b);d.setDate(d.getDate()+k);return dstr(d)};
+  const ymd=(y,mm,d)=>dstr(new Date(y,mm,d));
+  const mesRe=MESES.join('|');let m;
+  if(/\bpasado manana\b/.test(n))return f(2);
+  if((m=n.match(new RegExp('\\b(\\d{1,2}) de ('+mesRe+')(?: de (\\d{4}))?')))){const mm=MESES.indexOf(m[2]);let d=new Date(m[3]?+m[3]:b.getFullYear(),mm,+m[1]);if(!m[3]&&d<b)d=new Date(b.getFullYear()+1,mm,+m[1]);return dstr(d)}
+  if((m=n.match(/\b(?:el dia|dia|para el|hacia el|sobre el|antes del)\s+(\d{1,2})\b/))&&+m[1]>=1&&+m[1]<=31){const dd=+m[1];return dd>=b.getDate()?ymd(b.getFullYear(),b.getMonth(),dd):ymd(b.getFullYear(),b.getMonth()+1,dd)}
+  if((m=n.match(/\b(?:en|dentro de|a los)\s+(\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|quince|veinte|treinta)\s+(dias?|semanas?|mes(?:es)?)\b/))){const k=numDe(m[1])||1;return f(k*(m[2][0]==='d'?1:m[2][0]==='s'?7:30))}
+  if(/\bun par de dias\b/.test(n))return f(2);
+  if(/\bun par de semanas\b/.test(n))return f(14);
+  if(/\b(?:unos|unos cuantos|pocos) dias\b/.test(n))return f(3);
+  if(/\bquincena\b/.test(n))return f(15);
+  const wd=(()=>{let best=null;DIAS_SEM.forEach((d,i)=>{const mm=n.match(new RegExp('\\b'+d+'\\b'));if(mm&&(!best||mm.index<best.pos))best={i,pos:mm.index}});return best})();
+  if(/\b(?:la )?(?:semana que viene|proxima semana|semana siguiente)\b/.test(n)){
+    if(wd){const lunes=((8-b.getDay())%7)||7;return f(lunes+(wd.i===0?6:wd.i-1))}
+    return f(7);
+  }
+  if(/\bmanana\b/.test(n)&&/(?<!por la |de la |esta |la |a la |en la )\bmanana\b/.test(n))return f(1);
+  if(/\b(?:hoy|esta tarde|esta noche|en un rato|dentro de un rato|mas tarde|ahora mismo)\b/.test(n)||(hoyLuego&&/\bluego\b/.test(n)))return f(0);
+  if(wd){const d=(wd.i-b.getDay()+7)%7;return f(d===0?7:d)}
+  if((m=n.match(new RegExp('\\b(?:a (principios|primeros|mediados|finales|final) de|en|para|hasta)\\s+('+mesRe+')\\b')))){const mm=MESES.indexOf(m[2]);const dd=/principios|primeros/.test(m[1]||'')?1:m[1]==='mediados'?15:/final/.test(m[1]||'')?28:1;let d=new Date(b.getFullYear(),mm,dd);if(d<b)d=new Date(b.getFullYear()+1,mm,dd);return dstr(d)}
+  if((m=n.match(/\ba (principios|primeros|mediados|finales|final) de mes\b/))){
+    if(/principios|primeros/.test(m[1])){return ymd(b.getFullYear(),b.getMonth()+1,1)}
+    if(m[1]==='mediados'){const d=new Date(b.getFullYear(),b.getMonth(),15);return dstr(d<b?new Date(b.getFullYear(),b.getMonth()+1,15):d)}
+    return dstr(new Date(b.getFullYear(),b.getMonth()+1,0));
+  }
+  if(/\b(?:el )?mes que viene|proximo mes\b/.test(n))return ymd(b.getFullYear(),b.getMonth()+1,1);
+  if(/\bdespues de reyes\b/.test(n)){let d=new Date(b.getFullYear(),0,7);if(d<b)d=new Date(b.getFullYear()+1,0,7);return dstr(d)}
+  if(/\bdespues de (?:navidad|navidades)\b/.test(n)){let d=new Date(b.getFullYear(),11,27);if(d<b)d=new Date(b.getFullYear()+1,11,27);return dstr(d)}
+  if(/\b(?:despues de las fiestas|pasadas las fiestas)\b/.test(n)){let d=new Date(b.getFullYear(),0,8);if(d<b)d=new Date(b.getFullYear()+1,0,8);return dstr(d)}
   return '';
 }
+const RE_LLAMAR=/\b(?:me (?:ha )?(?:pedido|pidio|pide|dicho|dijo|dice) que (?:le |la )?(?:llame|vuelva|llamemos)|(?:le |la |lo )?(?:llamo|llamare|llamarle|llamarla)|(?:vuelvo|volvere|volver) a (?:llamar|intentar)|(?:lo|la|le) intento|intentare|volvemos a hablar|nos llamamos|retomamos|me pongo en contacto|hablamos (?:el|la|en|manana|luego|otro|dentro)|hablaremos)\b/;
+const RE_DUDA=/\b(?:pregunta(?:ba|n)?(?: mucho)? (?:por|si|como|cuanto|cuando|que|donde)|(?:necesita|quiere) que (?:le )?(?:expliquemos|aclaremos|digamos|resolvamos|ensenemos)|me (?:ha )?(?:preguntado|pregunto|pregunta|preguntaba|consulto|consulta)|queria saber|quiere saber|tiene dudas?(?: (?:sobre|con|de|acerca de))?|no tiene claro|no entiende|no sabe si)\b/;
+const RE_TAREA=/\b(?:le (?:mando|envio|preparo|paso|explico|ensenio|hago|escribo|pido|busco|consulto|propongo|presento|doy|ofrezco)|(?:mandare|enviare|preparare|pasare|hare|buscare|escribire)|(?:quede|quedamos|quedo) en (?:mandar|enviar|preparar|pasar|hacer|buscar|pedir|ensenar|explicar|escribir|consultar|presentar|ofrecer)\w*|quedo en|quedamos en (?:que )?(?:yo |le |lo |la |nos |me )|tengo que|hay que|voy a (?:mandar|enviar|preparar|pasar|hacer|buscar|pedir|ensenar|explicar|escribir|consultar|presentar|ofrecer)|me toca|toca (?:mandar|enviar|preparar|llamar|hacer)|se (?:lo|la) (?:mando|envio|preparo|paso|ensenio|explico|hago|llevo)|(?:pide|pidio|quiere|necesita|dice|comenta) que (?:le |nos )?(?:hagamos|preparemos|mandemos|enviemos|pasemos|busquemos|consigamos|demos|calculemos|presentemos)|me (?:pide|pidio|ha pedido) que (?:le |la )?(?:hable|hablara|contacte|contactara|escriba|escribiera|mande|mandara|envie|enviara|pase|pasara|prepare|preparara|haga|hiciera|busque|buscara|consulte|consultara|pregunte|preguntara)|quiere que (?:le |me )?(?:mande|envie|pase|prepare|haga|explique|ensene|busque|consiga|diga|llame|presente|ofrezca|enseñe))\b/;
+const RE_ESPERA=/\b(?:me (?:llama|llamara|va a llamar|devolvera la llamada)|me (?:confirma|confirmara|responde|respondera|da una respuesta|dara una respuesta|dice algo|dira(?: algo)?|avisara|contestara|escribe|escribira|contacta|contactara)|me (?:manda|envia|pasa|dara|mandara|enviara)|esta pendiente de (?:mandar|enviar|pasar))\b/;
+const RE_DOLOR=/\b(?:le (?:preocupa|preocupan|molesta|molestan|agobia|agobian|da (?:miedo|pereza|rabia|problemas)|cuesta|fastidia)|se queja de|tiene miedo (?:de|a)(?: que)?|le sale (?:muy |demasiado )?(?:cara|caro|mal)|no sabe (?:como |que )?(?:hacer|poner|crear|montar|gestionar|llevar|subir|publicar)|esta (?:muy |bastante |algo )?(?:preocupad[oa]|inquiet[oa]|nervios[oa])(?: por| con| de)?|tiene (?:problemas?|dificultades?) (?:con|de|para)|esta (?:muy |bastante |algo |un poco )?(?:harto|harta|cansad[oa]) de|lleva mal|no le gusta|no esta (?:muy )?(?:contento|contenta|satisfech[oa])(?: con)?|ha tenido (?:problemas?|una mala experiencia|malas experiencias)(?: con)?|no tiene tiempo(?: para)?|no sabe (?:como|que)|se le hace (?:pesad[oa]|cuesta)|sufre)\b/;
+const RE_NEC=/\b(?:lo que mas le importa(?: es)?(?: que)?|le importa(?: mucho)?(?: que)?|necesita|busca|quiere(?! saber)|querria|le (?:gustaria|encantaria|haria falta|vendria bien|interesaria|interesan|interesa)|interesad[oa]s? en|esta pensando en|desea|pretende|su idea es)\b/;
+function payload(p,re){
+  const m=re.exec(p.n);if(!m)return '';
+  const alineado=p.o.length===p.n.length;
+  return (alineado?p.o:p.n).slice(m.index+m[0].length).trim();
+}
+const LIMPIA_I=/^(?:en|de|del|con|por|sobre|para|a|que|el|la|los|las|un|una|unos|unas|su|sus|lo|le|se|tema de|temas de|todo|muy|bastante|tambien|mucho|mucha|tanto|tanta|porque|tener|poder|conseguir|lograr|es)\s+/i;
+const SEP_I=/,\s*|\s+y\s+(?!(?:le|me|si|no|luego|despues)\s)|\s+e\s+(?=\w)|\s+ni\s+/;
+function items(txtPayload){
+  return txtPayload.split(SEP_I).map(s=>{s=s.trim().replace(/[.,;:]+$/,'');for(let i=0;i<3&&LIMPIA_I.test(s);i++)s=s.replace(LIMPIA_I,'');return s.trim()})
+    .filter(s=>s.length>2&&!/^(?:eso|esto|algo|nada|cosas|todo)$/i.test(s)).map(s=>{if(s.length>60){s=s.slice(0,60);const k=s.lastIndexOf(' ');if(k>30)s=s.slice(0,k)}return cap(s)});
+}
+function mapea(item,kw,kwp){
+  const n=quitaAcc(item).toLowerCase();
+  for(const k in kw)if(kw[k].test(n))return k;
+  if(item.trim().split(/\s+/).length<=1)for(const k in kwp)if(kwp[k].test(n))return k;
+  return null;
+}
+const SING=[['les','le'],['han','ha'],['quieren','quiere'],['necesitan','necesita'],['buscan','busca'],['preocupan','preocupa'],['molestan','molesta'],['agobian','agobia'],['interesan','interesa'],['gustan','gusta'],['están|estan','está'],['tienen','tiene'],['llevan','lleva'],['piensan','piensa'],['prefieren','prefiere'],['desean','desea'],['dicen','dice'],['comentan','comenta'],['quejan','queja'],['saben','sabe'],['cuentan','cuenta'],['preguntan','pregunta'],['piden','pide'],['pueden','puede'],['dudan','duda']].map(([w,r])=>[new RegExp('(?<![\\p{L}])(?:'+w+')(?![\\p{L}])','giu'),r]);
+function singulariza(t){
+  let o=t.replace(/(?<![\p{L}])(\p{L}+(?:ar|er|ir))les(?![\p{L}])/giu,'$1le');
+  for(const [re,r] of SING)o=o.replace(re,m=>m[0]===m[0].toUpperCase()&&m[0]!==m[0].toLowerCase()?cap(r):r);
+  return o;
+}
 function analizarLocal(txt,c){
-  const t=txt.toLowerCase(),has=re=>re.test(t);
+  c=c||{};
+  const sg=singulariza(txt.normalize('NFC')),T=trozos(sg),n=quitaAcc(sg).toLowerCase();
+  const dolores=[],necesidades=[],objeciones=[],dudas=[],tareas=[];
+  const add=(arr,x)=>{if(x&&!arr.some(y=>y.toLowerCase()===x.toLowerCase()))arr.push(x)};
+  let proxima='',proximaRespaldo='',prev='';const sinClas=[];const fechasLibres=[],fechasTarea=[];
+  const limpiaD=t=>t.replace(/^[¿\s]+|[?\s,.;:]+$/g,'').replace(/^(?:por|que|sobre|acerca de|de|con)\s+/i,'');
+  for(let ti=0;ti<T.length;ti++){
+    const p=T[ti],prevN=ti>0?T[ti-1].n:'';
+    let f=fechaEn(p.n,RE_LLAMAR.test(p.n));
+    if(!f&&RE_LLAMAR.test(p.n)&&prevN)f=fechaEn(prevN.split(/\s+y\s+/).pop());
+    if(f&&!RE_LLAMAR.test(p.n)&&/\b(?:hablamos|hablar|llam\w*|vern\w*|retom\w*|contact\w*|volver\w*|vemos|quedamos)\b/.test(p.n))fechasLibres.push(f);
+    if(RE_LLAMAR.test(p.n)){if(f&&!proxima)proxima=f;prev='';continue}
+    if(p.q||RE_DUDA.test(p.n)||(p.cont&&prev==='duda'&&!RE_TAREA.test(p.n)&&!RE_DOLOR.test(p.n)&&!RE_NEC.test(p.n)&&!RE_ESPERA.test(p.n))){
+      let t=RE_DUDA.test(p.n)?payload(p,RE_DUDA):p.o;t=limpiaD(t);
+      for(const u of t.split(/\s+y por\s+/i)){const v=limpiaD(u);if(v.length>2)add(dudas,cap(v.length>120?v.slice(0,120):v))}
+      prev='duda';continue;
+    }
+    if(/^y si (?:hay|tiene|tienen|puede|pueden|es|son|se|me|nos|le|pasa)\b/.test(p.n)){add(dudas,'Si '+p.o.slice(p.o.toLowerCase().indexOf(' si ')+4).trim().replace(/^./,x=>x.toLowerCase()));prev='duda';continue}
+    let esObj=false;for(const k in KW_OBJ)if(KW_OBJ[k].test(p.n)){add(objeciones,k);esObj=true}
+    if(esObj){prev='obj';if(!(RE_ESPERA.test(p.n)||RE_TAREA.test(p.n)))continue}
+    if(RE_ESPERA.test(p.n)){
+      const m=RE_ESPERA.exec(p.n)[0];
+      const txtT=/llama/.test(m)?'Esperar su llamada':/escribe|escribira|contacta/.test(m)?'Esperar su mensaje':/confirma|responde|respuesta|dice algo|dira|avisara|contestara/.test(m)?'Esperar su confirmación':'Esperar que me envíe: '+(payload(p,RE_ESPERA)||'documentación');
+      tareas.push({t:txtT,f:f});if(f)fechasTarea.push(f);
+      if(/llama/.test(m)&&!proximaRespaldo)proximaRespaldo=f;
+      prev='tarea';continue;
+    }
+    if(RE_TAREA.test(p.n)){
+      const m=RE_TAREA.exec(p.n),alin=p.o.length===p.n.length;
+      tareas.push({t:cap((alin?p.o:p.n).slice(m.index).trim().replace(/^(?:quedé|quede|quedamos|quedo) en (?:que )?/i,'')),f:f});if(f)fechasTarea.push(f);prev='tarea';continue;
+    }
+    if(RE_DOLOR.test(p.n)){
+      for(const it of items(payload(p,RE_DOLOR))){const k=mapea(it,KW_DOL,KW_DOL_P);add(dolores,k||it)}
+      prev='dolor';continue;
+    }
+    if(RE_NEC.test(p.n)){
+      for(const it of items(payload(p,RE_NEC))){const k=mapea(it,KW_NEC,KW_NEC_P);add(necesidades,k||it)}
+      prev='nec';continue;
+    }
+    if(p.cont&&(prev==='dolor'||prev==='nec')){
+      for(const it of items(p.o)){const k=prev==='dolor'?mapea(it,KW_DOL,KW_DOL_P):mapea(it,KW_NEC,KW_NEC_P);add(prev==='dolor'?dolores:necesidades,k||it)}
+      continue;
+    }
+    prev='';if(f)fechasLibres.push(f);
+    if(p.n.split(' ').length>=4&&!/^(?:acabo de|he|ya he) (?:hablar|llamar|hablado|llamado)|^(?:hable|llame|llamo|hablo) (?:con|a)/.test(p.n))sinClas.push(p.o);
+  }
+  for(const k in KW_DOL)if(KW_DOL[k].test(n))add(dolores,k);
+  for(const k in KW_NEC)if(KW_NEC[k].test(n))add(necesidades,k);
+  for(const k in KW_OBJ)if(KW_OBJ[k].test(n))add(objeciones,k);
+  // resultado
+  const NOCONT=/no (?:me )?(?:lo |la )?(?:ha |han )?(?:cog|contest|respond|atend)|no (?:lo|la) (?:coge|cogio|contesta|contesto)|buzon|apagado|comunicaba|sin respuesta|no hubo respuesta|salto (?:el )?contestador|fuera de cobertura|no estaba|no esta disponible|no estaba disponible|no (?:lo )?pude localizar|no logre hablar|no consegui hablar|no contesta|no me contesta|(?:le )?deje un (?:mensaje|whatsapp|audio)/;
+  const HABLO=/\b(?:hable|hablamos|hablado|estuvimos|charlamos|conversamos|me (?:ha )?(?:dicho|dice|comento|comenta|conto|cuenta|explico|explica|pregunto|pregunta|preguntado)|le (?:he )?explicado)\b/;
+  const NOINT=/no (?:le |les )?interesa|no esta interesad|no quiere (?:saber|nada|gestion|que|contratar|cambiar)|descart|no necesita|no le hace falta|no gracias|(?:dice|dijo) que no\b|lo tiene (?:todo )?(?:resuelto|cubierto)|no tiene interes|me ha colgado|me colgo|me cuelga|colgo (?:el telefono )?(?:nada mas|sin)|(?:dicho|dice|dijo) que no\b|ya esta bien como esta|no quiere complicarse|no le apetece|no me interesa|esta bien asi|no lo necesita|no quiere (?:vender|alquilar)|no (?:le )?molest|no vuelv\w* a llamar|dejen? de llamar|ya no (?:quiere|le interesa|necesita)|firmado con (?:otra|otro|un)|se (?:ha ido|va) con otr/;
+  const PIDIO=/(?:me )?(?:ha |han )?(?:pedido|pidio|dicho|dijo|dice|comento|comenta) que (?:le |la )?(?:llame|vuelva|llamara|volviera|escriba|llamemos)|esta ocupad|estaba ocupad|\bconduciendo\b|esta conduciendo|estaba conduciendo|esta trabajando|estaba trabajando|esta (?:en una )?reunion|no (?:podia|puede) hablar|ahora no (?:puede|puedo|podia)|mejor (?:mas tarde|luego|otro dia|manana)|llamar (?:luego|mas tarde|otro dia|en otro momento)|que le llame (?:luego|mas tarde|manana|otro dia|el|la|en)/;
+  const INT=/interesad|le interesa|interesante|le gusta(?:ria)?|me gusto|muy contento|le parece bien|le encanta|le ha encantado|buena idea|le parece (?:genial|estupendo|perfecto)|le ha gustado|quiere (?:que|la propuesta|ver|empezar|seguir|saber mas)|propuesta|visita|reunion|quedamos|vernos|se lo piensa|encantad|le convence|entusiasm|animad/;
   let resultado='Hablamos';
-  if(has(/no (me )?(lo |la )?(ha )?(cogi|coge|contest|respond)|buz[oó]n de voz/))resultado='No contestó';
-  else if(has(/no (le |les )?interesa|no quiere|no est[aá] interesad|descart/))resultado='No le interesa';
-  else if(has(/(llam(ar|o|e|arle)|volver)[^.]*(luego|m[aá]s tarde|otro d[ií]a|m[aá]s adelante)|est[aá] ocupad|conduciendo/))resultado='Pidió que le llame luego';
-  else if(has(/interesad|le interesa|quiere (la |que |saber|ver)|propuesta|visita|reuni[oó]n/))resultado='Interesado';
-  const por=m=>Object.keys(m).filter(k=>m[k].test(t));
-  const frases=txt.split(/(?<=[.!?])\s+|\n+/).map(s=>s.trim()).filter(Boolean);
-  const FIN='(?=\\s+(?:y |pero |adem[aá]s|tambi[eé]n|luego|despu[eé]s|quedamos|necesita|busca|quiere|tiene |le |me |porque)|[.?!,;]|$)';
-  const FINL='(?=\\s+(?:y (?=le |la |me |lo |si |que |no |luego|despu)|pero |adem[aá]s|quedamos|necesita|busca|quiere|tiene |le |me |porque)|[.?!;]|$)';
-  const cl=(verbos,fin)=>{const re=new RegExp('(?:'+verbos+')\\s+(.{4,90}?)'+(fin||FIN),'gi'),o=[];let m;while((m=re.exec(txt)))o.push(m[1].trim().replace(/^./,x=>x.toUpperCase()));return o};
-  const lista=a=>a.flatMap(x=>x.split(/,| y (?!le |la |me |lo |si |que |no )/i)).map(s=>s.trim().replace(/^(en|de|con|por|sobre|el|la|los|las|un|una|que)\s+/i,'').replace(/[.,;]$/,'').trim()).filter(s=>s.length>2).map(s=>s.charAt(0).toUpperCase()+s.slice(1));
-  const uniq=a=>[...new Set(a)].slice(0,8);
-  const dudas=uniq([...frases.filter(s=>/\?/.test(s)).map(s=>s.replace(/^[¿«"“\s]+|[»"”\s]+$/g,'').slice(0,120)),...cl('me ha preguntado|me pregunt[oó]|me pregunta|pregunt[oó]|preguntaba|quer[ií]a saber|quiere saber|tiene dudas? (?:sobre|con|de|acerca de)'),...cl('y si(?= (?:hay|tiene|tienen|puede|pueden|es|son|se) )').map(x=>'Si '+x.charAt(0).toLowerCase()+x.slice(1))]);
-  const sinRep=(base,extra)=>extra.filter(x=>{const xn=x.toLowerCase().replace(/^(el |la |los |las |que )/,'');return!base.some(b=>{const bl=b.toLowerCase();return bl.includes(xn)||xn.includes(bl)})});
-  const tareaF=frases.find(s=>/\b(mando|mandar|env[ií]o|enviar|preparo|preparar|le paso|redactar|buscar)\b/i.test(s)&&!/\?/.test(s));
-  const tm=tareaF&&tareaF.match(/(?:le |se la |se lo )?(?:mando|mandar|env[ií]o|enviar|preparo|preparar|le paso|redactar|buscar)\b.*/i);
-  const tarea=tm?tm[0].split(/ y (?:la |le |luego |despu[eé]s )/i)[0].replace(/[.,;]$/,'').replace(/^./,x=>x.toUpperCase()).slice(0,120):'';
-  let proxima=fechaDe(t);
-  if(!proxima){proxima=resultado==='No contestó'?mas(1):resultado==='Interesado'?mas(3):resultado==='No le interesa'?'':mas(7)}
-  const estado=resultado==='Interesado'?'Interesado':resultado==='No le interesa'?'Descartado':(c.estado==='Nuevo'&&resultado!=='No contestó'?'Contactado':c.estado);
-  const dBase=por(KW_DOL),nBase=por(KW_NEC);
-  return{resultado,dolores:uniq([...dBase,...sinRep(dBase,lista(cl('le preocupa(?:n)?|le molesta(?:n)?|le agobia(?:n)?|se queja de|tiene (?:un )?problemas? (?:con|de)',FINL)))]),necesidades:uniq([...nBase,...sinRep(nBase,lista(cl('necesita|busca|le gustar[ií]a|interesad[oa]s? en|le interesa(?:n)?|le interesar[ií]a(?:n)?|est[aá] pensando en|quiere (?:que|mejorar|subir|aumentar|reducir|instalar|poner)',FINL)))]),dudas,tarea,proxima,estado};
+  if(NOCONT.test(n)&&!HABLO.test(n))resultado='No contestó';
+  else if(NOINT.test(n))resultado='No le interesa';
+  else if(PIDIO.test(n)&&!/interesad|le interesa/.test(n))resultado='Pidió que le llame luego';
+  else if(INT.test(n))resultado='Interesado';
+  // estado
+  let estado=c.estado||'Nuevo';
+  if(/(?:ha )?firmad(?!o con (?:otr|un))|firmamos|acepta(?:do)? (?:la propuesta|las condiciones)|nos da el visto bueno|cerramos/.test(n)&&!/no (?:ha )?firm/.test(n))estado='Firmado';
+  else if(resultado==='No le interesa')estado='Descartado';
+  else if(/(?:le )?(?:he |hemos |ya )?(?:mandado|enviado|pasado|mande|envie|pase) (?:ya )?(?:la|una|nuestra|el) (?:propuesta|presupuesto|contrato|oferta)/.test(n))estado='Propuesta enviada';
+  else if(/(?:quedamos|quedo|quedan) (?:en )?(?:para )?(?:vernos|ver la casa|ir a ver|visitar|una visita|una reunion|reunirnos|tomar un cafe)|\bvisita\b|\breunion\b|vernos en persona|ir a verla/.test(n))estado='Visita o reunión';
+  else if(objeciones.includes('No es el momento'))estado='Más adelante';
+  else if(resultado==='Interesado')estado='Interesado';
+  else if((c.estado||'Nuevo')==='Nuevo'&&resultado!=='No contestó')estado='Contactado';
+  // próxima llamada
+  if(!proxima)proxima=proximaRespaldo;
+  if(!proxima&&fechasLibres.length)proxima=fechasLibres.slice().sort()[0];
+  if(!proxima&&fechasTarea.length)proxima=fechasTarea.slice().sort()[0];
+  if(!proxima)proxima=resultado==='No contestó'?mas(1):resultado==='Interesado'?mas(3):resultado==='No le interesa'?'':mas(7);
+  if(resultado==='No le interesa'&&!tareas.length)proxima='';
+  // prioridad
+  let prioridad=c.prioridad||'media';
+  if(/muy interesad|interesadisim|encantad|mucho interes|tiene prisa|empezar ya|cuanto antes|urge|esta decidid|quiere empezar|listo para/.test(n))prioridad='alta';
+  else if(/sin prisa|no tiene prisa|mas adelante|no es el momento|de momento no|le da igual/.test(n))prioridad='baja';
+  // propiedad
+  let propiedad='';
+  const tipo='(?:casa|casita|apartamento|piso|chalet|borda|vivienda|duplex|atico|villa|adosado|cabana)',num='(\\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)';
+  let mm=n.match(new RegExp('\\b('+tipo+')\\b[^.;]{0,60}?\\b'+num+' (habitaciones|dormitorios|camas|plazas|personas|huespedes)'));
+  if(mm)propiedad=cap(mm[1])+', '+numDe(mm[2])+' '+mm[3];
+  else if((mm=n.match(new RegExp('\\b'+num+' (habitaciones|dormitorios)'))))propiedad=numDe(mm[1])+' '+mm[2];
+  // resumen limpio
+  const TR=trozos(txt),pr=TR.filter((p,i)=>!(i===0&&p.n.split(' ').length<=9&&/^(?:acabo de|he|ya he) (?:hablar|llamar|hablado|llamado)|^(?:hable|llame|llamo|hablo) (?:con|a)/.test(p.n)));
+  let resumen=(pr.length?pr:TR).map(p=>cap(p.o)).join('. ');resumen=resumen?resumen+'.':'';
+  if(resumen.length>700)resumen=resumen.slice(0,700)+'…';
+  const lim=a=>a.slice(0,8);
+  return{sinClasificar:sinClas.slice(0,6),resultado,resumen,dolores:lim(dolores),necesidades:lim(necesidades),objeciones:lim(objeciones),dudas:lim(dudas),tareas:tareas.slice(0,6),proxima,estado,prioridad,propiedad};
 }
 
 // ---------- Datos guardados en el móvil ----------
