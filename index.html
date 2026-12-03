@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ARA Llamadas</title>
+<meta name="theme-color" content="#1B3A2D">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Jost:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px)}
+html{-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+img{max-width:100%}
+
+/* Concepto: libreta de llamadas en el móvil. Arriba lo que toca hoy; cada propietario tiene su ficha con historial.
+   Identidad ARA: bosque, dorado, marfil; Cormorant para títulos, Jost para texto. */
+:root{
+  --bg:#F4EFE4; --card:#FBF8F1; --fg:#1B2A22; --muted:#686C5F; --line:#DDD5C2;
+  --forest:#1B3A2D; --on-forest:#F4EFE4; --gold:#B89A5A; --accent:#1B3A2D; --on-accent:#F4EFE4;
+  --ok:#3F7D58; --warn:#A8701A; --bad:#B04A3A; --chip:#EAE3D2; --shadow:0 1px 2px rgba(27,58,45,.08),0 6px 18px rgba(27,58,45,.07);
+  --serif:'Cormorant Garamond',Georgia,serif; --sans:'Jost',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111A15; --card:#1A2620; --fg:#EEE8D8; --muted:#A3A898; --line:#2C3A32;
+  --forest:#16291F; --on-forest:#F4EFE4; --gold:#C9AC6E; --accent:#C9AC6E; --on-accent:#14231B;
+  --ok:#6BB58A; --warn:#D9A24A; --bad:#E08A7A; --chip:#24332A; --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.25); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111A15; --card:#1A2620; --fg:#EEE8D8; --muted:#A3A898; --line:#2C3A32;
+  --forest:#16291F; --on-forest:#F4EFE4; --gold:#C9AC6E; --accent:#C9AC6E; --on-accent:#14231B;
+  --ok:#6BB58A; --warn:#D9A24A; --bad:#E08A7A; --chip:#24332A; --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.25); color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.45 var(--sans);margin:0;padding-block:0 150px}
+.wrap{max-width:720px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{background:var(--forest);color:var(--on-forest);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px)}
+header.top .wrap{display:flex;align-items:center;gap:12px;padding-block:14px}
+.logo{width:38px;height:38px;border:1.5px solid var(--gold);display:grid;place-items:center;font:600 24px var(--serif);color:var(--gold);flex:none}
+.brand{font:600 13px var(--sans);letter-spacing:.18em;text-transform:uppercase}
+.sub{font:500 12px var(--sans);opacity:.75;letter-spacing:.04em}
+h1,h2,h3{font-family:var(--serif);margin:0;text-wrap:balance}
+h2{font-size:26px;font-weight:600;margin:22px 0 10px}
+h2 small{font:500 13px var(--sans);color:var(--muted);margin-left:8px;letter-spacing:.02em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;box-shadow:var(--shadow)}
+.list{display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;min-width:0}
+.col{min-width:0;flex:1}
+.name{font:600 24px/1.1 var(--serif);overflow-wrap:anywhere}
+.meta{color:var(--muted);font-size:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.btn{background:var(--accent);color:var(--on-accent);border:0;border-radius:10px;padding:12px 16px;font-weight:600;min-height:46px}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.btn.small{min-height:38px;padding:8px 12px;font-size:14px}
+.btn.danger{background:var(--bad);color:#fff}
+.btn.block{width:100%}
+.pill{display:inline-block;font-size:12px;font-weight:600;letter-spacing:.03em;padding:3px 9px;border-radius:99px;background:var(--chip);white-space:nowrap}
+.pill.e-Interesado,.pill.e-Firmado{background:var(--ok);color:#fff}
+.pill.e-Propuesta{background:var(--gold);color:#1B2A22}
+.pill.e-Descartado{opacity:.6}
+.pill.late{background:var(--bad);color:#fff}
+.pill.soon{background:var(--warn);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--chip);border-radius:99px;padding:7px 12px;font-size:14px;min-height:36px}
+.chip.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.tag{display:inline-block;background:var(--chip);border-radius:6px;padding:2px 8px;font-size:13px}
+.tag.dolor{border-left:3px solid var(--bad)}
+.tag.need{border-left:3px solid var(--gold)}
+.tag b{margin-left:6px;color:var(--gold)}
+input,textarea,select{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px}
+textarea{min-height:92px;resize:vertical}
+label{display:block;font:600 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+.search{margin-top:16px}
+.filters{display:flex;gap:6px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.filters .chip{white-space:nowrap;flex:none}
+nav.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);z-index:5}
+nav.bar button{flex:1;background:none;border:0;padding:14px 8px;font-weight:600;color:var(--muted);border-top:3px solid transparent}
+nav.bar button.on{color:var(--fg);border-top-color:var(--gold)}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:6;border-radius:99px;padding:14px 20px;box-shadow:var(--shadow)}
+.empty{text-align:center;padding:28px 16px;color:var(--muted)}
+.empty h3{color:var(--fg);font-size:24px;margin-bottom:6px}
+.tl{display:flex;flex-direction:column;gap:12px;border-left:2px solid var(--line);margin-left:6px;padding-left:14px}
+.tl>div{position:relative}
+.tl>div::before{content:"";position:absolute;left:-21px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--gold)}
+.phone{font:600 22px var(--sans);letter-spacing:.02em;user-select:all;overflow-wrap:anywhere}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.task{display:flex;gap:12px;align-items:flex-start}
+.task input{width:24px;min-height:24px;height:24px;margin-top:2px;accent-color:var(--accent);flex:none}
+.task.done .t{text-decoration:line-through;color:var(--muted)}
+.ov{position:fixed;inset:0;background:rgba(10,18,14,.55);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:720px;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:18px max(16px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet h3{font-size:28px;margin-bottom:4px}
+.err{color:var(--bad);font-weight:500;margin-top:10px}
+.hint{color:var(--muted);font-size:13px;margin-top:6px}
+.addrow{display:flex;gap:8px;margin-top:8px}
+.addrow input{flex:1}
+.addrow button{flex:none}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.stat{flex:1;min-width:92px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat b{display:block;font:600 30px/1 var(--serif)}
+.stat span{font-size:12px;color:var(--muted);letter-spacing:.04em}
+.stat.late b{color:var(--bad)}
+.link{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;font:inherit}
+.cardbtn{all:unset;display:block;cursor:pointer;width:100%;box-sizing:border-box}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
+
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><div class="logo">A</div><div><div class="brand">ARA HOME LUXE</div><div class="sub">Propietarios · libreta de llamadas</div></div></div></header>
+<main class="wrap" id="app"><div class="empty">Cargando tus contactos…</div></main>
+<nav class="bar" id="nav"></nav>
+<div id="layer"></div>
+
+
+<script>
+
+(function(){
+const ESTADOS=['Nuevo','Contactado','Interesado','Visita o reunión','Propuesta enviada','Firmado','Más adelante','Descartado'];
+const CERRADOS=['Firmado','Descartado'];
+const DOLORES=['Gestión que le quita tiempo','Pocas reservas','Precio mal ajustado','Huéspedes problemáticos','Limpieza y lavandería','Papeleo y licencia','Anuncio y fotos flojos','Impuestos y facturas','Vive lejos'];
+const NECESIDADES=['Más ocupación','Subir precios','Que le quiten el trabajo','Mejor anuncio','Limpieza fiable','Informes claros','Seguridad en cobros','Reformar la casa','Licencia VUT'];
+const RESULTADOS=['No contestó','Hablamos','Pidió que le llame luego','Interesado','No le interesa'];
+const FUENTES=['Captador','Landing','Meta Ads','Recomendación','Agente inmobiliario','Otra'];
+const PRIO={alta:0,media:1,baja:2};
+const S={c:[],l:[],t:[],a:[],aIds:[]}, ui={tab:'hoy',filtro:'Activos',q:'',ficha:null,ok:{c:false,l:false,t:false},fallo:''};
+let db=null,D=null;
+
+function h(tag,a,...kids){const e=document.createElement(tag);for(const k in(a||{})){const v=a[k];if(v==null||v===false)continue;if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k==='text')e.textContent=v;else e.setAttribute(k,v===true?'':v)}for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(c))}return e}
+const pad=n=>String(n).padStart(2,'0');
+const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const hoy=()=>dstr(new Date());
+const mas=n=>{const d=new Date();d.setDate(d.getDate()+n);return dstr(d)};
+const fechaBonita=s=>{if(!s)return'';const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'})};
+const diasEntre=(s)=>{const [y,m,d]=s.split('-').map(Number);const a=new Date(y,m-1,d),b=new Date();b.setHours(0,0,0,0);return Math.round((a-b)/864e5)};
+const hace=iso=>{if(!iso)return'nunca';const d=Math.floor((Date.now()-new Date(iso))/864e5);return d<=0?'hoy':d===1?'ayer':'hace '+d+' días'};
+const horaBonita=iso=>new Date(iso).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const porId=id=>S.c.find(x=>x.id===id);
+const activo=c=>!CERRADOS.includes(c.estado);
+const pillE=e=>h('span',{class:'pill e-'+String(e||'').split(' ')[0]},e||'Nuevo');
+const dias=n=>n===1?'1 día':n+' días';
+
+// ---------- Hoja inferior ----------
+function sheet(title,body,{save,label='Guardar',extra}={}){
+  const layer=document.getElementById('layer');layer.replaceChildren();
+  const err=h('div',{class:'err',hidden:true});
+  const close=()=>layer.replaceChildren();
+  const bt=!save?null:h('button',{class:'btn block',type:'button',onclick:async()=>{
+    err.hidden=true;bt.disabled=true;
+    try{await save();close()}catch(e){err.textContent=(e&&e.message)||'No se ha podido guardar. Inténtalo de nuevo.';err.hidden=false;bt.disabled=false}
+  }},label);
+  const p=h('div',{class:'sheet',role:'dialog','aria-label':title},h('h3',{},title),body,err,h('div',{class:'list',style:'margin-top:16px'},bt,extra,h('button',{class:'btn ghost block',type:'button',onclick:close},'Cancelar')));
+  const ov=h('div',{class:'ov',onclick:e=>{if(e.target===ov)close()}},p);layer.append(ov);return close;
+}
+function picker(opts,sel,{single=false,custom=true,onChange}={}){
+  const set=new Set(sel||[]),box=h('div',{class:'chips'}),inp=h('input',{type:'text',placeholder:'Añadir otro…',enterkeyhint:'done'});
+  const draw=()=>box.replaceChildren(...[...new Set([...opts,...set])].map(o=>h('button',{type:'button',class:'chip'+(set.has(o)?' on':''),onclick:()=>{if(single){set.clear();set.add(o)}else set.has(o)?set.delete(o):set.add(o);draw();onChange&&onChange([...set])}},o)));
+  const add=()=>{const v=inp.value.trim();if(v){set.add(v);inp.value='';draw();onChange&&onChange([...set])}};
+  const w=h('div',{},box,custom?h('div',{class:'addrow'},inp,h('button',{type:'button',class:'btn ghost small',onclick:add},'Añadir')):null);
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();add()}});
+  draw();w.get=()=>{if(custom&&inp.value.trim())add();return[...set]};w.set=a=>{set.clear();(a||[]).forEach(x=>set.add(x));draw()};return w;
+}
+const campo=(id,lab,el)=>[h('label',{for:id},lab),el];
+const inp=(id,v,o)=>h('input',Object.assign({id,type:'text',value:v||''},o||{}));
+const hoyOpciones=(dateInput)=>h('div',{class:'chips',style:'margin-top:8px'},[['Mañana',1],['3 días',3],['1 semana',7],['2 semanas',14],['1 mes',30]].map(([t,n])=>h('button',{type:'button',class:'chip',onclick:()=>{dateInput.value=mas(n)}},t)),h('button',{type:'button',class:'chip',onclick:()=>{dateInput.value=''}},'Sin fecha'));
+
+// ---------- Contacto: crear y editar ----------
+function editarContacto(c){
+  const nuevo=!c;c=c||{estado:'Nuevo',prioridad:'media',dolores:[],necesidades:[],dudas:[]};
+  const nombre=inp('f-nombre',c.nombre,{placeholder:'Nombre y apellidos',autocomplete:'off'}),tel=inp('f-tel',c.telefono,{type:'tel',inputmode:'tel',placeholder:'+34 …'}),mail=inp('f-mail',c.email,{type:'email',inputmode:'email'}),loc=inp('f-loc',c.localidad,{placeholder:'Pueblo o valle'}),prop=inp('f-prop',c.propiedad,{placeholder:'Qué casa tiene (dormitorios, dirección…)'});
+  const fuente=h('select',{id:'f-fuente'},h('option',{value:''},'—'),FUENTES.map(f=>h('option',{value:f,selected:f===c.fuente},f)));
+  const estado=h('select',{id:'f-estado'},ESTADOS.map(f=>h('option',{value:f,selected:f===c.estado},f)));
+  const prio=picker(['alta','media','baja'],[c.prioridad||'media'],{single:true,custom:false});
+  const prox=h('input',{id:'f-prox',type:'date',value:c.proxima||''});
+  const dol=picker(DOLORES,c.dolores),nec=picker(NECESIDADES,c.necesidades);
+  const notas=h('textarea',{id:'f-notas',placeholder:'Lo que has notado: carácter, situación familiar, cómo decide, con quién habla…'},c.notas||'');
+  let borrar=null;
+  if(!nuevo){let paso=0;borrar=h('button',{type:'button',class:'btn ghost',onclick:async(e)=>{if(!paso){paso=1;e.target.textContent='Pulsa otra vez para borrar la ficha y su historial';e.target.classList.add('danger');return}
+    for(const x of S.l.filter(l=>l.contactoId===c.id))await db.doc('llamadas/'+x.id).delete();
+    for(const x of S.t.filter(l=>l.contactoId===c.id))await db.doc('tareas/'+x.id).delete();
+    await db.doc('contactos/'+c.id).delete();ui.ficha=null;document.getElementById('layer').replaceChildren();render()}},'Borrar ficha')}
+  const body=h('div',{},campo('f-nombre','Nombre',nombre),campo('f-tel','Teléfono',tel),campo('f-mail','Correo',mail),campo('f-loc','Localidad',loc),campo('f-prop','Propiedad',prop),campo('f-fuente','De dónde viene',fuente),campo('f-estado','Estado',estado),h('label',{},'Prioridad'),prio,campo('f-prox','Próxima llamada',prox),hoyOpciones(prox),h('label',{},'Dolores (lo que le molesta o le preocupa)'),dol,h('label',{},'Necesidades (lo que busca)'),nec,campo('f-notas','Observaciones',notas));
+  sheet(nuevo?'Nuevo contacto':'Editar ficha',body,{extra:borrar,save:async()=>{
+    const n=nombre.value.trim();if(!n)throw new Error('Pon al menos un nombre.');
+    const now=new Date().toISOString();
+    const d={nombre:n,telefono:tel.value.trim(),email:mail.value.trim(),localidad:loc.value.trim(),propiedad:prop.value.trim(),fuente:fuente.value,estado:estado.value,prioridad:prio.get()[0]||'media',proxima:prox.value||'',dolores:dol.get(),necesidades:nec.get(),notas:notas.value.trim(),actualizado:now};
+    if(nuevo){const r=await db.collection('contactos').add(Object.assign(d,{dudas:[],nLlamadas:0,ultima:'',creado:now}));ui.ficha=r.id;ui.tab='contactos'}else await db.doc('contactos/'+c.id).update(d);
+  }});
+}
+
+// ---------- Registrar llamada ----------
+function registrarLlamada(c,numeroIni){
+  let res='';const estado=h('select',{id:'l-estado'},ESTADOS.map(f=>h('option',{value:f,selected:f===c.estado},f)));
+  const prox=h('input',{id:'l-prox',type:'date',value:c.proxima&&c.proxima>=hoy()?c.proxima:''});
+  const R=picker(RESULTADOS,[],{single:true,custom:false,onChange:v=>{res=v[0];
+    if(res==='No contestó'){prox.value=mas(1)}
+    if(res==='Hablamos'){prox.value=mas(7);if(estado.value==='Nuevo')estado.value='Contactado'}
+    if(res==='Pidió que le llame luego'){prox.value=mas(7);if(estado.value==='Nuevo')estado.value='Contactado'}
+    if(res==='Interesado'){prox.value=mas(3);estado.value='Interesado'}
+    if(res==='No le interesa'){prox.value='';estado.value='Descartado'}}});
+  const resumen=h('textarea',{id:'l-res',placeholder:'¿Qué habéis hablado? Qué te ha dicho, qué le has ofrecido…'});
+  const dol=picker(DOLORES,[]),nec=picker(NECESIDADES,[]);
+  const dudas=[],dudBox=h('div',{class:'chips',style:'margin-top:8px'}),dudIn=h('input',{id:'l-dud',type:'text',placeholder:'Ej. ¿Qué comisión cobráis?',enterkeyhint:'done'});
+  const dudDraw=()=>dudBox.replaceChildren(...dudas.map((t,i)=>h('button',{type:'button',class:'chip on',onclick:()=>{dudas.splice(i,1);dudDraw()}},t+' ×')));
+  const dudAdd=()=>{const v=dudIn.value.trim();if(v){dudas.push(v);dudIn.value='';dudDraw()}};
+  dudIn.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();dudAdd()}});
+  const tarea=h('input',{id:'l-tarea',type:'text',placeholder:'Ej. Mandarle la propuesta por correo'});
+  const num=h('input',{id:'l-num',type:'tel',inputmode:'tel',value:numeroIni||c.telefono||'',placeholder:'Número al que has llamado'});
+  const libre=h('textarea',{id:'l-libre',style:'min-height:120px',placeholder:'Cuéntalo como se lo contarías a alguien: «He hablado con Almudena, le preocupa el papeleo, me ha preguntado la comisión y quedamos en que le llamo el jueves».'});
+  const estadoIA=h('div',{class:'hint',role:'status'});
+    const bIA=h('button',{type:'button',class:'btn small',onclick:()=>{
+    const txt=libre.value.trim();if(!txt){estadoIA.textContent='Escribe o dicta primero cómo ha ido.';return}
+    const r=analizarLocal(txt,c);
+    if(r.resultado){res=r.resultado;R.set([res])}
+    if(!resumen.value.trim())resumen.value=txt.length>600?txt.slice(0,600)+'…':txt;
+    dol.set([...new Set([...dol.get(),...r.dolores])]);nec.set([...new Set([...nec.get(),...r.necesidades])]);
+    r.dudas.forEach(t=>{if(!dudas.includes(t))dudas.push(t)});dudDraw();
+    if(r.estado)estado.value=r.estado;
+    if(r.proxima)prox.value=r.proxima;
+    if(r.tarea&&!tarea.value.trim())tarea.value=r.tarea;
+    estadoIA.textContent='Hecho. He propuesto los campos de abajo: revísalos antes de guardar.';
+  }},'Rellenar campos');
+    const bMic=null;
+  const body=h('div',{},h('div',{class:'meta'},c.nombre),campo('l-num','Número',num),h('label',{for:'l-libre'},'Cuéntame la llamada'),libre,h('div',{class:'acts'},bMic,bIA),estadoIA,h('div',{class:'hint'},'Para dictar, usa el micrófono del teclado del móvil. «Rellenar campos» lee tu relato y propone los campos de abajo; revísalos antes de guardar.'),h('label',{},'¿Cómo ha ido?'),R,campo('l-res','Resumen',resumen),h('label',{},'Dolores detectados'),dol,h('label',{},'Necesidades detectadas'),nec,h('label',{for:'l-dud'},'Dudas que ha preguntado'),h('div',{class:'addrow'},dudIn,h('button',{type:'button',class:'btn ghost small',onclick:dudAdd},'Añadir')),dudBox,h('div',{class:'hint'},'Si repite una duda, la ficha cuenta cuántas veces la ha preguntado.'),campo('l-estado','Estado después de la llamada',estado),campo('l-prox','Próxima llamada',prox),hoyOpciones(prox),campo('l-tarea','Tarea pendiente (opcional)',tarea));
+  sheet('Registrar llamada',body,{label:'Guardar llamada',save:async()=>{
+    if(!res)throw new Error('Elige cómo ha ido la llamada.');
+    dudAdd();const now=new Date().toISOString(),dl=dol.get(),nc=nec.get();
+    await db.collection('llamadas').add({contactoId:c.id,fecha:now,resultado:res,resumen:resumen.value.trim(),relato:libre.value.trim(),numero:num.value.trim(),dolores:dl,necesidades:nc,dudas:dudas.slice()});
+    const du=(c.dudas||[]).map(x=>({t:x.t,n:x.n}));
+    for(const t of dudas){const f=du.find(x=>x.t.toLowerCase()===t.toLowerCase());f?f.n++:du.push({t,n:1})}
+    await db.doc('contactos/'+c.id).update({telefono:c.telefono||num.value.trim(),estado:estado.value,proxima:prox.value||'',ultima:now,nLlamadas:(c.nLlamadas||0)+1,dolores:[...new Set([...(c.dolores||[]),...dl])],necesidades:[...new Set([...(c.necesidades||[]),...nc])],dudas:du,actualizado:now});
+    if(tarea.value.trim())await db.collection('tareas').add({contactoId:c.id,texto:tarea.value.trim(),vence:prox.value||'',hecha:false,creada:now});
+  }});
+}
+function nuevaTarea(c){
+  const texto=h('input',{id:'t-texto',type:'text',placeholder:'¿Qué hay que hacer?'}),vence=h('input',{id:'t-vence',type:'date'});
+  const sel=h('select',{id:'t-con'},h('option',{value:''},'Sin contacto'),S.c.slice().sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'')).map(x=>h('option',{value:x.id,selected:c&&c.id===x.id},x.nombre)));
+  sheet('Nueva tarea',h('div',{},campo('t-texto','Tarea',texto),campo('t-con','Contacto',sel),campo('t-vence','Para cuándo',vence),hoyOpciones(vence)),{save:async()=>{
+    if(!texto.value.trim())throw new Error('Escribe la tarea.');
+    await db.collection('tareas').add({contactoId:sel.value,texto:texto.value.trim(),vence:vence.value||'',hecha:false,creada:new Date().toISOString()})}});
+}
+async function marcar(t,v){await db.doc('tareas/'+t.id).update({hecha:v,cerrada:v?new Date().toISOString():''})}
+
+// ---------- Contactos del móvil: elegir a quién has llamado ----------
+const norm=s=>String(s||'').replace(/\D/g,'').slice(-9);
+async function crearFicha(d){const now=new Date().toISOString();const f=Object.assign({telefono:'',email:'',localidad:'',propiedad:'',fuente:'',estado:'Nuevo',prioridad:'media',proxima:'',dolores:[],necesidades:[],dudas:[],notas:'',nLlamadas:0,ultima:'',creado:now,actualizado:now},d);const r=await db.collection('contactos').add(f);return Object.assign({id:r.id},f)}
+function elegirPersona(){
+  const q=h('input',{id:'q-persona',type:'search',placeholder:'Escribe el nombre: Almudena…',autocomplete:'off'});
+  const lista=h('div',{class:'list',style:'margin-top:12px'});let close=()=>{};
+  const fila=(n,sub,tag,fn)=>h('button',{class:'cardbtn',type:'button',onclick:fn},h('div',{class:'card'},h('div',{class:'row'},h('div',{class:'col'},h('b',{},n||'Sin nombre'),h('div',{class:'meta'},sub||'')),h('span',{class:'pill'},tag))));
+  const seguir=async(c,p)=>{
+    const nums=p&&p.t&&p.t.length?p.t:(c&&c.telefono?[c.telefono]:[]);
+    const fin=async num=>{try{const f=c||await crearFicha({nombre:p.n,telefono:num,email:p.e||''});close();registrarLlamada(f,num)}catch(e){lista.replaceChildren(h('div',{class:'err'},'No se ha podido abrir la ficha. Inténtalo de nuevo.'))}};
+    if(nums.length>1){lista.replaceChildren(h('label',{},'¿A qué número has llamado?'),h('div',{class:'list'},nums.map(n=>h('button',{type:'button',class:'btn ghost',onclick:()=>fin(n)},n))))}else fin(nums[0]||'');
+  };
+  const pinta=()=>{
+    const t=q.value.trim(),tl=t.toLowerCase(),tn=t.replace(/\D/g,'');const bus=tn.length>=4;
+    const fich=S.c.filter(c=>!t||(c.nombre||'').toLowerCase().includes(tl)||(bus&&norm(c.telefono).includes(tn.slice(-9)))).sort((a,b)=>t?(a.nombre||'').localeCompare(b.nombre||''):(b.ultima||b.creado||'').localeCompare(a.ultima||a.creado||'')).slice(0,t?15:6);
+    const filas=fich.map(c=>fila(c.nombre,[c.localidad,c.telefono].filter(Boolean).join(' · '),'Ficha',()=>seguir(c,null)));
+    if(!t&&filas.length)filas.unshift(h('div',{class:'meta'},'Últimos contactos'));
+    if(!filas.length)filas.push(h('div',{class:'meta'},t?'No hay ninguna ficha con ese nombre.':'Aún no tienes fichas. Elige a alguien de tus contactos o crea una nueva.'));
+    if(t)filas.push(h('button',{type:'button',class:'btn ghost',onclick:async()=>{try{const f=await crearFicha({nombre:t});close();registrarLlamada(f,'')}catch(e){}}},'Crear «'+t+'» como contacto nuevo'));
+    lista.replaceChildren(...filas);
+  };
+  q.addEventListener('input',pinta);
+  const hayPicker=!!(navigator.contacts&&navigator.contacts.select);
+  const bPick=hayPicker?h('button',{type:'button',class:'btn block',onclick:()=>{
+    navigator.contacts.select(['name','tel','email'],{multiple:false}).then(r=>{
+      if(!r||!r.length)return;const p=r[0];
+      const nombre=((p.name||[])[0]||'').trim(),tels=[...new Set((p.tel||[]).map(x=>String(x).replace(/\s+/g,' ').trim()).filter(Boolean))];
+      const ya=S.c.find(c=>c.telefono&&tels.some(t=>norm(t)===norm(c.telefono)))||S.c.find(c=>nombre&&(c.nombre||'').toLowerCase()===nombre.toLowerCase());
+      seguir(ya||null,{n:nombre||'Sin nombre',t:tels,e:String((p.email||[])[0]||'')});
+    }).catch(()=>{});
+  }},'Elegir de mis contactos'):h('div',{class:'hint'},'Este navegador no puede abrir tus contactos. Escribe el nombre aquí abajo.');
+  close=sheet('¿A quién has llamado?',h('div',{},bPick,h('label',{for:'q-persona'},'O busca entre tus fichas'),q,lista));pinta();
+}
+
+// ---------- Piezas de pantalla ----------
+function cuando(c){if(!c.proxima)return null;const n=diasEntre(c.proxima);
+  if(n<0)return h('span',{class:'pill late'},'Atrasada '+dias(-n));if(n===0)return h('span',{class:'pill soon'},'Hoy');return h('span',{class:'pill'},fechaBonita(c.proxima))}
+function tarjeta(c){
+  const dl=(c.dolores||[]).slice(0,3);
+  return h('button',{class:'cardbtn',type:'button',onclick:()=>{ui.ficha=c.id;render();scrollTo(0,0)}},h('div',{class:'card'},
+    h('div',{class:'row'},h('div',{class:'col'},h('div',{class:'name'},c.nombre||'Sin nombre'),h('div',{class:'meta'},[c.localidad,c.propiedad].filter(Boolean).join(' · ')||'Sin localidad')),pillE(c.estado)),
+    h('div',{class:'row',style:'margin-top:8px;justify-content:flex-start;flex-wrap:wrap'},cuando(c),h('span',{class:'meta'},(c.nLlamadas||0)+' llamada'+(c.nLlamadas===1?'':'s')+' · última '+hace(c.ultima))),
+    dl.length?h('div',{class:'chips',style:'margin-top:8px'},dl.map(t=>h('span',{class:'tag dolor'},t))):null));
+}
+function tareaFila(t){
+  const c=porId(t.contactoId),n=t.vence?diasEntre(t.vence):null;
+  return h('div',{class:'card task'+(t.hecha?' done':'')},h('input',{type:'checkbox',checked:t.hecha,'aria-label':'Hecha',onchange:e=>marcar(t,e.target.checked)}),
+    h('div',{class:'col'},h('div',{class:'t'},t.texto),h('div',{class:'meta'},c?h('button',{class:'link',type:'button',onclick:()=>{ui.ficha=c.id;render()}},c.nombre):'Sin contacto',t.vence?' · ':'',t.vence?h('span',{style:n<0&&!t.hecha?'color:var(--bad);font-weight:600':''},n<0&&!t.hecha?'atrasada, era '+fechaBonita(t.vence):fechaBonita(t.vence)):'')));
+}
+function vacio(tit,txt,boton){return h('div',{class:'card empty'},h('h3',{},tit),h('div',{},txt),boton?h('div',{style:'margin-top:14px'},boton):null)}
+
+function vistaHoy(){
+  const act=S.c.filter(activo),t=hoy();
+  const atras=act.filter(c=>c.proxima&&c.proxima<t),hoyL=act.filter(c=>c.proxima===t),sin=act.filter(c=>!c.proxima);
+  const ord=(a,b)=>(a.proxima||'').localeCompare(b.proxima||'')||(PRIO[a.prioridad]??1)-(PRIO[b.prioridad]??1);
+  const tareas=S.t.filter(x=>!x.hecha).sort((a,b)=>(a.vence||'9').localeCompare(b.vence||'9'));
+  const out=[ui.instalar?h('button',{class:'btn small',style:'margin-top:16px',type:'button',onclick:()=>{const e=ui.instalar;ui.instalar=null;render();try{e.prompt()}catch(_){}}},'Instalar en el móvil'):null,h('div',{class:'stats',style:'margin-top:18px'},
+    h('div',{class:'stat late'},h('b',{},String(atras.length)),h('span',{},'ATRASADAS')),h('div',{class:'stat'},h('b',{},String(hoyL.length)),h('span',{},'PARA HOY')),h('div',{class:'stat'},h('b',{},String(sin.length)),h('span',{},'SIN FECHA')))];
+  const llamar=[...atras.sort(ord),...hoyL.sort(ord)];
+  out.push(h('h2',{},'A quién llamar',h('small',{},llamar.length+'')));
+  out.push(llamar.length?h('div',{class:'list'},llamar.map(tarjeta)):vacio(S.c.length?'Nada pendiente para hoy':'Aquí verás a quién llamar cada día',S.c.length?'Todas las llamadas están al día.':'Añade tu primer contacto y apunta cuándo volver a llamarle.',S.c.length?null:h('button',{class:'btn',type:'button',onclick:()=>editarContacto()},'Añadir contacto')));
+  out.push(h('h2',{},'Tareas',h('small',{},tareas.length+'')));
+  out.push(h('div',{class:'list'},tareas.length?tareas.map(tareaFila):vacio('Sin tareas pendientes','Apunta aquí lo que prometes en cada llamada.'),h('button',{class:'btn ghost',type:'button',onclick:()=>nuevaTarea()},'+ Nueva tarea')));
+  if(sin.length){out.push(h('h2',{},'Sin próxima llamada',h('small',{},'ponles fecha para que no se pierdan')));out.push(h('div',{class:'list'},sin.sort(ord).slice(0,10).map(tarjeta)))}
+  return out;
+}
+function vistaContactos(){
+  const q=ui.q.trim().toLowerCase(),f=ui.filtro;
+  let L=S.c.filter(c=>f==='Todos'||(f==='Activos'?activo(c):c.estado===f));
+  if(q)L=L.filter(c=>[c.nombre,c.localidad,c.propiedad,c.telefono,c.notas,...(c.dolores||[]),...(c.necesidades||[])].join(' ').toLowerCase().includes(q));
+  L.sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||''));
+  const s=h('input',{class:'search',type:'search',id:'busca',placeholder:'Buscar por nombre, pueblo, dolor…',value:ui.q,oninput:e=>{ui.q=e.target.value;const pos=e.target.selectionStart;render();const n=document.getElementById('busca');n.focus();n.setSelectionRange(pos,pos)}});
+  return[h('div',{class:'acts',style:'margin-top:16px'},h('button',{class:'btn small',type:'button',onclick:()=>editarContacto()},'+ Contacto'),h('button',{class:'btn ghost small',type:'button',onclick:()=>copiaSeguridad()},'Copia de seguridad')),s,h('div',{class:'filters'},['Activos','Todos',...ESTADOS].map(x=>h('button',{type:'button',class:'chip'+(f===x?' on':''),onclick:()=>{ui.filtro=x;render()}},x))),
+    h('div',{class:'list',style:'margin-top:8px'},L.length?L.map(tarjeta):vacio(S.c.length?'Nadie con ese filtro':'Aún no hay contactos',S.c.length?'Prueba con otro estado o borra la búsqueda.':'Añade el primero con el botón de abajo.'))];
+}
+function ficha(c){
+  const ll=S.l.filter(x=>x.contactoId===c.id).sort((a,b)=>b.fecha.localeCompare(a.fecha)),ts=S.t.filter(x=>x.contactoId===c.id).sort((a,b)=>(a.hecha-b.hecha)||(a.vence||'9').localeCompare(b.vence||'9'));
+  const tel=(c.telefono||'').trim(),digs=tel.replace(/[^\d+]/g,'');
+  const copiar=h('button',{class:'btn ghost small',type:'button',onclick:async e=>{try{await navigator.clipboard.writeText(tel);e.target.textContent='Copiado'}catch(_){const r=document.createRange();r.selectNodeContents(e.target.closest('.card').querySelector('.phone'));const s=getSelection();s.removeAllRanges();s.addRange(r);e.target.textContent='Selecciona y copia'}}},'Copiar');
+  const wa=digs?'https://wa.me/'+(digs.startsWith('+')?digs.slice(1):digs.length===9?'34'+digs:digs):null;
+  const dud=(c.dudas||[]).slice().sort((a,b)=>b.n-a.n);
+  return[
+    h('div',{class:'row',style:'margin-top:16px'},h('button',{class:'btn ghost small',type:'button',onclick:()=>{ui.ficha=null;render()}},'← Volver'),h('button',{class:'btn ghost small',type:'button',onclick:()=>editarContacto(c)},'Editar ficha')),
+    h('div',{style:'margin-top:16px'},h('h1',{class:'name',style:'font-size:34px'},c.nombre||'Sin nombre'),h('div',{class:'meta',style:'margin:6px 0'},[c.localidad,c.propiedad].filter(Boolean).join(' · ')),h('div',{class:'row',style:'justify-content:flex-start;flex-wrap:wrap'},pillE(c.estado),cuando(c),c.prioridad==='alta'?h('span',{class:'pill'},'Prioridad alta'):null,c.fuente?h('span',{class:'pill'},c.fuente):null)),
+    h('div',{class:'card',style:'margin-top:14px'},tel?h('div',{class:'phone'},tel):h('div',{class:'meta'},'Sin teléfono. Añádelo en Editar ficha.'),c.email?h('div',{class:'meta',style:'user-select:all;overflow-wrap:anywhere'},c.email):null,tel?h('div',{class:'acts'},h('a',{class:'btn small',href:'tel:'+digs},'Llamar'),copiar,wa?h('a',{class:'btn ghost small',href:wa,target:'_blank',rel:'noopener'},'WhatsApp'):null):null),
+    h('button',{class:'btn block',style:'margin-top:12px',type:'button',onclick:()=>registrarLlamada(c)},'Registrar llamada'),
+    h('div',{class:'stats',style:'margin-top:12px'},h('div',{class:'stat'},h('b',{},String(c.nLlamadas||0)),h('span',{},'LLAMADAS')),h('div',{class:'stat'},h('b',{style:'font-size:22px'},hace(c.ultima)),h('span',{},'ÚLTIMA')),h('div',{class:'stat'},h('b',{style:'font-size:22px'},c.proxima?fechaBonita(c.proxima):'—'),h('span',{},'PRÓXIMA'))),
+    h('h2',{},'Dolores'),(c.dolores||[]).length?h('div',{class:'chips'},c.dolores.map(t=>h('span',{class:'tag dolor'},t))):h('div',{class:'meta'},'Todavía no has apuntado ninguno.'),
+    h('h2',{},'Necesidades'),(c.necesidades||[]).length?h('div',{class:'chips'},c.necesidades.map(t=>h('span',{class:'tag need'},t))):h('div',{class:'meta'},'Todavía no has apuntado ninguna.'),
+    h('h2',{},'Dudas que repite'),dud.length?h('div',{class:'chips'},dud.map(d=>h('span',{class:'tag'},d.t,d.n>1?h('b',{},'×'+d.n):null))):h('div',{class:'meta'},'Ninguna duda apuntada.'),
+    c.notas?[h('h2',{},'Observaciones'),h('div',{class:'card',style:'white-space:pre-wrap;overflow-wrap:anywhere'},c.notas)]:null,
+    h('h2',{},'Tareas'),h('div',{class:'list'},ts.map(tareaFila),h('button',{class:'btn ghost',type:'button',onclick:()=>nuevaTarea(c)},'+ Tarea para '+(c.nombre||'este contacto').split(' ')[0])),
+    h('h2',{},'Historial',h('small',{},ll.length+'')),ll.length?h('div',{class:'tl'},ll.map(x=>h('div',{},h('div',{class:'row',style:'justify-content:flex-start;flex-wrap:wrap'},h('b',{},horaBonita(x.fecha)),h('span',{class:'pill'},x.resultado),x.numero?h('span',{class:'meta'},x.numero):null),x.resumen?h('div',{style:'white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px'},x.resumen):null,(x.dudas||[]).length?h('div',{class:'meta'},'Preguntó: '+x.dudas.join(' · ')):null,(x.dolores||[]).length||(x.necesidades||[]).length?h('div',{class:'chips',style:'margin-top:6px'},(x.dolores||[]).map(t=>h('span',{class:'tag dolor'},t)),(x.necesidades||[]).map(t=>h('span',{class:'tag need'},t))):null,x.relato?h('details',{style:'margin-top:6px'},h('summary',{class:'meta'},'Lo que contaste'),h('div',{style:'white-space:pre-wrap;overflow-wrap:anywhere'},x.relato)):null))):h('div',{class:'meta'},'Aún no has llamado. Pulsa «Registrar llamada» cuando cuelgues.')
+  ];
+}
+
+function render(){
+  const app=document.getElementById('app'),nav=document.getElementById('nav');
+  const foco=document.activeElement&&document.activeElement.id==='busca';
+  if(ui.fallo){app.replaceChildren(vacio('No se puede abrir la libreta',ui.fallo));nav.replaceChildren();return}
+  if(!(ui.ok.c&&ui.ok.l&&ui.ok.t)){app.replaceChildren(vacio('Cargando tus contactos…','Un momento.'));nav.replaceChildren();return}
+  const c=ui.ficha&&porId(ui.ficha);
+  if(ui.ficha&&!c)ui.ficha=null;
+  app.replaceChildren(...[].concat(c?ficha(c):ui.tab==='hoy'?vistaHoy():vistaContactos()).flat().filter(Boolean));
+  nav.replaceChildren(...[['hoy','Hoy'],['contactos','Contactos ('+S.c.length+')']].map(([k,t])=>h('button',{type:'button',class:ui.tab===k&&!c?'on':'',onclick:()=>{ui.tab=k;ui.ficha=null;render();scrollTo(0,0)}},t)));
+  if(!c)app.append(h('button',{class:'btn fab',type:'button',onclick:()=>elegirPersona()},'Registrar llamada'));
+  if(foco){const n=document.getElementById('busca');if(n)n.focus()}
+}
+
+// ---------- Lectura del relato de la llamada (reglas sencillas, sin enviar nada fuera del móvil) ----------
+const KW_DOL={'Gestión que le quita tiempo':/gesti[oó]n|no tiene tiempo|agobi|se le hace (pesado|cuesta)|le cuesta (llevar|gestionar)/,'Pocas reservas':/pocas reservas|poca ocupaci|no se llena|no alquila|vac[ií]a/,'Precio mal ajustado':/no sabe (qu[eé] )?precio|precio (muy )?(bajo|alto|mal)|cobra (poco|muy)|tarifa/,'Huéspedes problemáticos':/hu[eé]spedes? (problem|ruidos|conflict)|ruido|fiestas|destrozos|quejas/,'Limpieza y lavandería':/limpieza|lavander|ropa de cama|toallas/,'Papeleo y licencia':/papeleo|licencia|\bvut\b|burocrac|tr[aá]mites?|registro de viajeros|hospedajes/,'Anuncio y fotos flojos':/fotos|anuncio|descripci[oó]n del/,'Impuestos y facturas':/impuest|factura|hacienda|\biva\b|irpf|declaraci[oó]n/,'Vive lejos':/vive (lejos|en (madrid|barcelona|zaragoza|valencia|bilbao))|no vive (aqu|en la zona)|est[aá] lejos/};
+const KW_NEC={'Más ocupación':/m[aá]s (ocupaci|reservas)|llenar|ocupaci[oó]n/,'Subir precios':/subir (el )?precio|cobrar m[aá]s|rentabilidad|ganar m[aá]s/,'Que le quiten el trabajo':/(se lo|le) (gestion|lleve|encargu)|quitar(se)? (el )?trabajo|delegar|no quiere (gestionar|ocuparse)/,'Mejor anuncio':/mejor(ar)? (el )?anuncio|fotos nuevas|mejores fotos|fotos profesionales/,'Limpieza fiable':/limpieza (fiable|buena)|alguien (que )?limpi/,'Informes claros':/informes?|transparencia|cuentas claras/,'Seguridad en cobros':/garant[ií]a|seguro de|cobros? seguros|impag/,'Reformar la casa':/reform|\bobras?\b|amuebl|mobiliario/,'Licencia VUT':/\bvut\b|sacar (la )?licencia|necesita (la )?licencia/};
+const DIAS_SEM=['domingo','lunes','martes','mi[eé]rcoles','jueves','viernes','s[aá]bado'];
+const NUM_PAL={un:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,diez:10,quince:15};
+function fechaDe(t){
+  const base=new Date();base.setHours(0,0,0,0);const f=n=>{const d=new Date(base);d.setDate(d.getDate()+n);return dstr(d)};let m;
+  if(/pasado ma[ñn]ana/.test(t))return f(2);
+  if(/(?<!por la |de la |esta |la )\bma[ñn]ana\b/.test(t))return f(1);
+  if((m=t.match(/(?:en|dentro de) (\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|diez|quince) (d[ií]as?|semanas?|mes(?:es)?)/))){const n=NUM_PAL[m[1]]||+m[1];const u=m[2][0]==='d'?1:m[2][0]==='s'?7:30;return f(n*u)}
+  for(let i=0;i<7;i++){if(new RegExp('(?:el |este |pr[oó]ximo |el pr[oó]ximo )'+DIAS_SEM[i]).test(t)){let d=(i-base.getDay()+7)%7;if(d===0)d=7;return f(d)}}
+  if(/semana (que viene|pr[oó]xima)/.test(t))return f(7);
+  if(/(mes que viene|pr[oó]ximo mes)/.test(t))return f(30);
+  return '';
+}
+function analizarLocal(txt,c){
+  const t=txt.toLowerCase(),has=re=>re.test(t);
+  let resultado='Hablamos';
+  if(has(/no (me )?(lo |la )?(ha )?(cogi|coge|contest|respond)|buz[oó]n de voz/))resultado='No contestó';
+  else if(has(/no (le |les )?interesa|no quiere|no est[aá] interesad|descart/))resultado='No le interesa';
+  else if(has(/(llam(ar|o|e|arle)|volver)[^.]*(luego|m[aá]s tarde|otro d[ií]a|m[aá]s adelante)|est[aá] ocupad|conduciendo/))resultado='Pidió que le llame luego';
+  else if(has(/interesad|le interesa|quiere (la |que |saber|ver)|propuesta|visita|reuni[oó]n/))resultado='Interesado';
+  const por=m=>Object.keys(m).filter(k=>m[k].test(t));
+  const frases=txt.split(/(?<=[.!?])\s+|\n+/).map(s=>s.trim()).filter(Boolean);
+  const dudas=frases.filter(s=>/\?|pregunt|duda|quer[ií]a saber/i.test(s)).map(s=>s.replace(/^[¿«"“]+|[»"”]+$/g,'').slice(0,120)).slice(0,5);
+  const tareaF=frases.find(s=>/\b(mando|mandar|env[ií]o|enviar|preparo|preparar|le paso|redactar|buscar)\b/i.test(s)&&!/\?/.test(s));
+  const tm=tareaF&&tareaF.match(/(?:le |se la |se lo )?(?:mando|mandar|env[ií]o|enviar|preparo|preparar|le paso|redactar|buscar)\b.*/i);
+  const tarea=tm?tm[0].split(/ y (?:la |le |luego |despu[eé]s )/i)[0].replace(/[.,;]$/,'').replace(/^./,x=>x.toUpperCase()).slice(0,120):'';
+  let proxima=fechaDe(t);
+  if(!proxima){proxima=resultado==='No contestó'?mas(1):resultado==='Interesado'?mas(3):resultado==='No le interesa'?'':mas(7)}
+  const estado=resultado==='Interesado'?'Interesado':resultado==='No le interesa'?'Descartado':(c.estado==='Nuevo'&&resultado!=='No contestó'?'Contactado':c.estado);
+  return{resultado,dolores:por(KW_DOL),necesidades:por(KW_NEC),dudas,tarea,proxima,estado};
+}
+
+// ---------- Datos guardados en el móvil ----------
+const KEY='ara-llamadas-v1';
+let DATA={contactos:{},llamadas:{},tareas:{}};
+try{const raw=localStorage.getItem(KEY);if(raw)DATA=Object.assign(DATA,JSON.parse(raw))}catch(e){}
+const guardar=()=>{try{localStorage.setItem(KEY,JSON.stringify(DATA))}catch(e){ui.fallo='El móvil no deja guardar datos en esta página. Comprueba que no estás en una pestaña privada.';render()}};
+const subs={},clone=o=>JSON.parse(JSON.stringify(o)),nuevoId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const snapDe=n=>{const o=DATA[n]||{};return{docs:Object.keys(o).sort().map(id=>({id,data:()=>o[id]}))}};
+const avisar=n=>(subs[n]||[]).forEach(f=>f(snapDe(n)));
+db={
+  collection:n=>({
+    add:async d=>{const id=nuevoId();(DATA[n]=DATA[n]||{})[id]=clone(d);guardar();avisar(n);return{id}},
+    onSnapshot:cb=>{(subs[n]=subs[n]||[]).push(cb);setTimeout(()=>cb(snapDe(n)),0);return()=>{}}
+  }),
+  doc:p=>{const[n,id]=p.split('/');return{
+    update:async d=>{if(!DATA[n]||!DATA[n][id])throw new Error('Esa ficha ya no existe.');Object.assign(DATA[n][id],clone(d));guardar();avisar(n)},
+    delete:async()=>{if(DATA[n])delete DATA[n][id];guardar();avisar(n)}
+  }}
+};
+function copiaSeguridad(){
+  let nuevo=null;
+  const info=h('div',{class:'hint',role:'status'},'Ahora hay '+S.c.length+' contactos, '+S.l.length+' llamadas y '+S.t.length+' tareas.');
+  const f=h('input',{id:'r-file',type:'file',accept:'.json,application/json'});
+  f.addEventListener('change',async()=>{try{const o=JSON.parse(await f.files[0].text());if(!o||typeof o.contactos!=='object')throw 0;nuevo={contactos:o.contactos||{},llamadas:o.llamadas||{},tareas:o.tareas||{}};info.textContent='Copia leída: '+Object.keys(nuevo.contactos).length+' contactos. Pulsa Restaurar para sustituir lo que hay ahora.'}catch(e){nuevo=null;info.textContent='Ese archivo no es una copia de esta app.'}});
+  const bajar=h('button',{class:'btn block',type:'button',onclick:()=>{const b=new Blob([JSON.stringify(DATA,null,1)],{type:'application/json'});const a=h('a',{href:URL.createObjectURL(b),download:'copia-llamadas-ara-'+hoy()+'.json'});document.body.append(a);a.click();a.remove();info.textContent='Copia descargada. Guárdala en Drive o envíatela.'}},'Descargar copia ahora');
+  sheet('Copia de seguridad',h('div',{},h('p',{style:'margin:8px 0'},'Los datos viven solo en este móvil. Si borras los datos de Chrome o cambias de móvil, se pierden. Haz una copia de vez en cuando.'),bajar,h('label',{for:'r-file'},'Restaurar desde una copia'),f,info),{label:'Restaurar',save:async()=>{if(!nuevo)throw new Error('Elige primero un archivo de copia.');DATA=nuevo;guardar();['contactos','llamadas','tareas'].forEach(avisar)}});
+}
+const doc=s=>s.docs.map(d=>Object.assign({id:d.id},d.data()));
+[['contactos','c'],['llamadas','l'],['tareas','t']].forEach(([n,k])=>db.collection(n).onSnapshot(s=>{S[k]=doc(s);ui.ok[k]=true;render()}));
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();ui.instalar=e;render()});
+render();
+
+})();
+
+</script>
+</body>
+</html>
